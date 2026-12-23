@@ -624,8 +624,49 @@ input:disabled { background: var(--slate-100); color: var(--slate-500); cursor: 
 }
 
 @media print {
-  .sidebar, .topbar, .dialog-overlay, .btn, .tab-container, .switch-label, .event-actions, .pagination-bar { display: none !important; }
+  .sidebar, .topbar, .dialog-overlay, .loading-overlay, .btn, .tab-container, .switch-label, .event-actions, .pagination-bar { display: none !important; }
   .main-wrapper { margin-left: 0 !important; }
   .main-content { padding: 0 !important; }
   .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+}
+
+/* ==================== LOADING OVERLAY ANIMADO ==================== */
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: fadeSlideUp 0.2s ease-out;
+}
+.loading-card {
+  background: #ffffff;
+  border-radius: 22px;
+  padding: 28px 34px;
+  width: 100%;
+  max-width: 380px;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--slate-200);
+}
+.loading-svg-wrap { margin-bottom: 12px; }
+.loading-card h3 { font-size: 16.5px; font-weight: 800; color: var(--slate-900); }
+.loading-card p { font-size: 13px; color: var(--slate-500); margin-top: 4px; }
+.loading-bar-track {
+  margin-top: 16px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--slate-100);
+  overflow: hidden;
+  position: relative;
+}
+.loading-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0f766e, #0d9488, #0284c7);
+  transition: width 0.28s ease;
 }

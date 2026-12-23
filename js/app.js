@@ -106,18 +106,57 @@ const App = {
     }
   },
 
+  showLoading(title = 'Cargando datos...', subtitle = 'Conectando con Supabase', pct = 10) {
+    const ov = document.getElementById('loading-overlay');
+    if (!ov) return;
+    document.getElementById('loading-title').innerText = title;
+    document.getElementById('loading-subtitle').innerText = subtitle;
+    document.getElementById('loading-bar-fill').style.width = `${Math.max(5, Math.min(100, pct))}%`;
+    ov.style.display = 'flex';
+  },
+
+  updateLoading(subtitle, pct) {
+    const sub = document.getElementById('loading-subtitle');
+    const bar = document.getElementById('loading-bar-fill');
+    if (sub && subtitle) sub.innerText = subtitle;
+    if (bar && pct != null) bar.style.width = `${Math.max(5, Math.min(100, pct))}%`;
+  },
+
+  hideLoading() {
+    const ov = document.getElementById('loading-overlay');
+    if (ov) ov.style.display = 'none';
+  },
+
+  syncLocalCredAfterChange(dni, freshList) {
+    const target = String(dni);
+    this.segCred = this.segCred.filter(s => String(s.dni_paciente) !== target).concat(freshList);
+    this.updateDashboard();
+    this.updateNavAlertCount();
+  },
+
+  syncLocalAnemiaAfterChange(dni, freshList) {
+    const target = String(dni);
+    this.segAnemia = this.segAnemia.filter(s => String(s.dni_paciente) !== target).concat(freshList);
+    this.updateDashboard();
+  },
+
   async reloadData(showToast = false) {
+    this.showLoading('Sincronizando padrón y controles...', 'Descargando pacientes y anemia...', 15);
     try {
       const filter = SupaApi.isAdmin() ? this.adminEessFilter : 'all';
       const [pacientes, segCred, segAnemia] = await Promise.all([
         SupaApi.fetchPacientes(filter),
-        SupaApi.fetchAllSeguimientoCred(filter),
+        SupaApi.fetchAllSeguimientoCred(filter, (loaded, total) => {
+          const pct = total > 0 ? 20 + Math.round((loaded / total) * 70) : 90;
+          this.updateLoading(`Cargando controles CRED (${loaded.toLocaleString('es-PE')} / ${total.toLocaleString('es-PE')})...`, pct);
+        }),
         SupaApi.fetchAllSeguimientoAnemia(filter)
       ]);
       this.pacientes = pacientes;
       this.segCred = segCred;
       this.segAnemia = segAnemia;
 
+      this.updateLoading('Calculando gráficos y alertas...', 95);
       this.populateCommunities();
       this.updateDashboard();
       this.updateNavAlertCount();
@@ -125,6 +164,8 @@ const App = {
     } catch (err) {
       console.error(err);
       Utils.showAlert('Error al cargar datos', err.message || 'Verifica tu conexión a Supabase.', 'error');
+    } finally {
+      this.hideLoading();
     }
   },
 
@@ -988,9 +1029,9 @@ const App = {
       });
       document.getElementById('control-dialog').classList.remove('active');
       this.selectedPacienteCred = await SupaApi.fetchSeguimientoCredByPaciente(this.selectedPaciente.id);
+      this.syncLocalCredAfterChange(this.selectedPaciente.id, this.selectedPacienteCred);
       this.renderCredTabs();
       this.renderTimelineCred(this.activeTimelineTab);
-      this.reloadData();
       Utils.showToast('Guardado en Supabase (<200ms)', 'success');
     } catch (err) {
       Utils.showAlert('Error al guardar', err.message, 'error');
@@ -1072,9 +1113,9 @@ const App = {
       await SupaApi.upsertSeguimientoCred(items);
       document.getElementById('batch-cred-dialog').classList.remove('active');
       this.selectedPacienteCred = await SupaApi.fetchSeguimientoCredByPaciente(this.selectedPaciente.id);
+      this.syncLocalCredAfterChange(this.selectedPaciente.id, this.selectedPacienteCred);
       this.renderCredTabs();
       this.renderTimelineCred(this.activeTimelineTab);
-      this.reloadData();
       Utils.showToast(`⚡ ${items.length} controles guardados en 1 clic`, 'success');
     } catch (err) {
       Utils.showAlert('Error en lote', err.message, 'error');
@@ -1108,9 +1149,9 @@ const App = {
     try {
       await SupaApi.deleteSeguimientoCred(this.selectedPaciente.id, mes, actName);
       this.selectedPacienteCred = await SupaApi.fetchSeguimientoCredByPaciente(this.selectedPaciente.id);
+      this.syncLocalCredAfterChange(this.selectedPaciente.id, this.selectedPacienteCred);
       this.renderCredTabs();
       this.renderTimelineCred(this.activeTimelineTab);
-      this.reloadData();
       Utils.showToast('Atención eliminada y registrada en Auditoría', 'success');
     } catch (err) {
       Utils.showAlert('Error al eliminar', err.message, 'error');
@@ -1290,9 +1331,9 @@ const App = {
       await SupaApi.upsertSeguimientoAnemia({ dni_paciente: this.selectedPaciente.id, fase, ciclo, actividad: act, fecha_realizada: fReal, valor: val, observacion: obs });
       document.getElementById('anemia-dialog').classList.remove('active');
       this.selectedPacienteAnemia = await SupaApi.fetchSeguimientoAnemiaByPaciente(this.selectedPaciente.id);
+      this.syncLocalAnemiaAfterChange(this.selectedPaciente.id, this.selectedPacienteAnemia);
       this.renderHbChart();
       this.renderTimelineAnemia();
-      this.reloadData();
       Utils.showToast('Control de anemia guardado', 'success');
     } catch (err) {
       Utils.showAlert('Error al guardar', err.message, 'error');
@@ -1304,9 +1345,9 @@ const App = {
     try {
       await SupaApi.deleteSeguimientoAnemia(this.selectedPaciente.id, fase, ciclo, act);
       this.selectedPacienteAnemia = await SupaApi.fetchSeguimientoAnemiaByPaciente(this.selectedPaciente.id);
+      this.syncLocalAnemiaAfterChange(this.selectedPaciente.id, this.selectedPacienteAnemia);
       this.renderHbChart();
       this.renderTimelineAnemia();
-      this.reloadData();
       Utils.showToast('Registro de anemia eliminado', 'success');
     } catch (err) {
       Utils.showAlert('Error', err.message, 'error');

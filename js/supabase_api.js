@@ -176,23 +176,45 @@ const SupaApi = {
     return data;
   },
 
-  // ==================== SEGUIMIENTO CRED ====================
-  async fetchAllSeguimientoCred(eessFilter = "all") {
-    // Cargar en páginas de 1000 para superar el límite por defecto de PostgREST
-    let all = [];
-    let from = 0;
+  // ==================== SEGUIMIENTO CRED (Rápido: columnas mínimas + tandas de 4 en paralelo) ====================
+  async fetchAllSeguimientoCred(eessFilter = "all", onProgress = null) {
     const step = 1000;
-    while (true) {
-      let q = this.client.from("seguimiento_cred").select("*").range(from, from + step - 1);
-      if (this.isAdmin() && eessFilter && eessFilter !== "all") {
-        q = q.eq("eess_atencion_id", eessFilter);
+    const concurrency = 4;
+    const cols = "dni_paciente,mes_control,actividad,fecha_realizada,valor";
+
+    let countQ = this.client.from("seguimiento_cred").select("dni_paciente", { count: "exact", head: true });
+    if (this.isAdmin() && eessFilter && eessFilter !== "all") {
+      countQ = countQ.eq("eess_atencion_id", eessFilter);
+    }
+    const { count, error: countErr } = await countQ;
+    if (countErr) throw countErr;
+
+    const total = count || 0;
+    if (total === 0) {
+      if (onProgress) onProgress(0, 0);
+      return [];
+    }
+
+    const totalPages = Math.ceil(total / step);
+    const all = [];
+
+    for (let i = 0; i < totalPages; i += concurrency) {
+      const batchPromises = [];
+      for (let j = i; j < Math.min(i + concurrency, totalPages); j++) {
+        const from = j * step;
+        const to = from + step - 1;
+        let q = this.client.from("seguimiento_cred").select(cols).range(from, to);
+        if (this.isAdmin() && eessFilter && eessFilter !== "all") {
+          q = q.eq("eess_atencion_id", eessFilter);
+        }
+        batchPromises.push(q);
       }
-      const { data, error } = await q;
-      if (error) throw error;
-      if (!data || data.length === 0) break;
-      all = all.concat(data);
-      if (data.length < step) break;
-      from += step;
+      const results = await Promise.all(batchPromises);
+      for (const r of results) {
+        if (r.error) throw r.error;
+        if (r.data && r.data.length > 0) all.push(...r.data);
+      }
+      if (onProgress) onProgress(all.length, total);
     }
     return all;
   },
@@ -251,8 +273,9 @@ const SupaApi = {
     let all = [];
     let from = 0;
     const step = 1000;
+    const cols = "dni_paciente,fase,ciclo,actividad,fecha_realizada,valor";
     while (true) {
-      let q = this.client.from("seguimiento_anemia").select("*").range(from, from + step - 1);
+      let q = this.client.from("seguimiento_anemia").select(cols).range(from, from + step - 1);
       if (this.isAdmin() && eessFilter && eessFilter !== "all") {
         q = q.eq("eess_atencion_id", eessFilter);
       }

@@ -3,723 +3,840 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sistema Web de Seguimiento CRED - IPRESS San Sebastián</title>
+  <meta name="theme-color" content="#0f766e">
+  <title>CRED Multi-Red | Sistema de Seguimiento en Tiempo Real</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
-  <!-- Carga de xlsx-js-style para exportar a Excel con formato y colores en el cliente -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-  <!-- Carga de SweetAlert2 para alertas profesionales -->
+  <!-- Librerías externas -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <!-- Carga de Chart.js para gráficos interactivos y profesionales -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 </head>
 <body>
 
-  <div class="app-container">
-    
-    <!-- BARRA LATERAL (SIDEBAR) -->
-    <aside class="sidebar">
-      <div class="brand-section">
-        <div class="brand-icon">🏥</div>
-        <div class="brand-title">Seguimiento CRED</div>
-      </div>
-      
-      <nav style="flex-grow: 1;">
-        <ul class="menu-list">
-          <li class="menu-item active">
-            <a href="#dashboard">
-              <span>📋</span> Panel Principal
-            </a>
-          </li>
-          <li class="menu-item">
-            <a href="#agenda">
-              <span>📅</span> Agenda y Alertas
-            </a>
-          </li>
-          <li class="menu-item">
-            <a href="#registro-paciente">
-              <span>👶</span> Registrar Niño
-            </a>
-          </li>
-          <li class="menu-item">
-            <a href="#reportes">
-              <span>📊</span> Reportes y Excel
-            </a>
-          </li>
-          <li class="menu-item">
-            <a href="#ajustes">
-              <span>⚙️</span> Ajustes / API
-            </a>
-          </li>
-        </ul>
-      </nav>
-      
-      <div class="sidebar-footer">
-        <div class="sync-status">
-          <span>📡</span> <span id="sync-time">Sincronizado localmente</span>
-        </div>
-        <button class="btn-sync" id="sync-sidebar-btn">
-          <span>🔄</span> Sincronizar <span id="sync-pending-badge" class="sync-pending-badge" style="display: none;">0</span>
-        </button>
-      </div>
-    </aside>
+  <!-- ==================== PANTALLA DE LOGIN ==================== -->
+  <div id="login-screen" class="login-screen">
+    <div class="login-bg-blobs">
+      <div class="blob blob-1"></div>
+      <div class="blob blob-2"></div>
+      <div class="blob blob-3"></div>
+    </div>
 
-    <!-- ÁREA DE CONTENIDO PRINCIPAL -->
-    <main class="main-content">
-      
-      <!-- NOTIFICACIÓN DE ESTADO SIN CONEXIÓN -->
-      <div class="offline-banner" id="offline-banner">
-        <span>⚠️</span> Trabajando en modo local (Sin internet). Los cambios se guardarán y sincronizarán automáticamente al recuperar conexión.
+    <div class="login-container">
+      <!-- Panel Izquierdo: Ilustración SVG Animada -->
+      <div class="login-hero">
+        <div class="login-brand">
+          <div class="brand-badge">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          </div>
+          <span>CRED Multi-Red</span>
+        </div>
+        <h1>Seguimiento Integral Infantil en <span>Tiempo Real</span></h1>
+        <p>Plataforma unificada para los 6 establecimientos de salud. Control CRED, vacunación, visitas domiciliarias y recuperación de anemia desde un solo lugar.</p>
+        <div id="login-svg-slot" class="login-svg-slot"></div>
+        <div class="login-pills">
+          <span class="pill">⚡ Guardado instantáneo</span>
+          <span class="pill">🔒 Acceso por E.E.S.S.</span>
+          <span class="pill">📱 100% Responsivo</span>
+        </div>
       </div>
 
-      <!-- ==================== VISTA: DASHBOARD ==================== -->
-      <section id="dashboard" class="view-section active">
-        <div class="page-header">
-          <div class="page-title">
-            <h1>Panel de Control</h1>
-            <p>Bienvenido al Sistema de Seguimiento CRED - IPRESS San Sebastián</p>
-          </div>
-          <a href="#registro-paciente" class="btn btn-primary">
-            <span>➕</span> Registrar Nuevo Niño
-          </a>
+      <!-- Panel Derecho: Formulario de Login -->
+      <div class="login-card">
+        <div class="login-card-header">
+          <h2>Iniciar Sesión</h2>
+          <p>Ingresa el usuario y contraseña asignados a tu establecimiento.</p>
         </div>
 
-        <!-- Filtros del Dashboard -->
-        <div class="card dashboard-filters-card" style="margin-bottom: 20px; padding: 15px;">
-          <div style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
-            <div style="font-weight: 600; color: var(--primary); display: flex; align-items: center; gap: 6px;">
-              <span>🔍</span> Filtrar Estadísticas:
-            </div>
-            <div class="form-group" style="margin-bottom: 0; min-width: 150px; flex: 1;">
-              <select id="filter-tipo" style="padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); width: 100%;">
-                <option value="all">Todos los Programas</option>
-                <option value="termino">Niños a Término</option>
-                <option value="bpn">BPN / Prematuros</option>
-              </select>
-            </div>
-            <div class="form-group" style="margin-bottom: 0; min-width: 150px; flex: 1;">
-              <select id="filter-sexo" style="padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); width: 100%;">
-                <option value="all">Todos los Sexos</option>
-                <option value="M">Masculino (M)</option>
-                <option value="F">Femenino (F)</option>
-              </select>
-            </div>
-            <div class="form-group" style="margin-bottom: 0; min-width: 150px; flex: 1;">
-              <select id="filter-comunidad" style="padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); width: 100%;">
-                <option value="all">Todas las Comunidades</option>
-              </select>
-            </div>
-            <button class="btn btn-outline" id="clear-filters-btn" style="padding: 8px 15px;">Limpiar Filtros</button>
-          </div>
+        <div id="config-warning-banner" class="alert-banner warning" style="display: none;">
+          <strong>⚙️ Falta configurar Supabase:</strong> Edita <code>js/config.js</code> y pega tu <code>SUPABASE_URL</code> y <code>anonKey</code>.
         </div>
 
-        <!-- Tarjetas de Estadísticas -->
-        <div class="stat-grid">
-          <div class="stat-card">
-            <div class="stat-header">
-              <span class="stat-label">Total Pacientes</span>
-              <div class="stat-icon primary">👥</div>
-            </div>
-            <div class="stat-value" id="stat-total-pacientes">0</div>
-          </div>
-          
-          <div class="stat-card">
-            <div class="stat-header">
-              <span class="stat-label">Niños a Término</span>
-              <div class="stat-icon secondary">🌱</div>
-            </div>
-            <div class="stat-value" id="stat-termino">0</div>
-          </div>
-
-          <div class="stat-card">
-            <div class="stat-header">
-              <span class="stat-label">BPN / Prematuros</span>
-              <div class="stat-icon warning">🍼</div>
-            </div>
-            <div class="stat-value" id="stat-bpn">0</div>
-          </div>
-
-          <div class="stat-card">
-            <div class="stat-header">
-              <span class="stat-label">Controles Pendientes</span>
-              <div class="stat-icon accent">⏳</div>
-            </div>
-            <div class="stat-value" id="stat-pendientes">0</div>
-          </div>
-        </div>
-
-        <!-- Panel de Gráficos Estadísticos -->
-        <div class="charts-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px; margin-bottom: 25px; margin-top: 20px;">
-          <!-- Gráfico 1: Demografía -->
-          <div class="card chart-card" style="padding: 20px; display: flex; flex-direction: column; min-height: 350px;">
-            <div class="card-title" style="margin-bottom: 15px; font-size: 16px; font-weight: 600;">
-              <span>📊 Distribución por Programa y Sexo</span>
-            </div>
-            <div style="flex: 1; position: relative;">
-              <canvas id="chart-demografia"></canvas>
-            </div>
-          </div>
-
-          <!-- Gráfico 2: Prevalencia de Anemia -->
-          <div class="card chart-card" style="padding: 20px; display: flex; flex-direction: column; min-height: 350px;">
-            <div class="card-title" style="margin-bottom: 15px; font-size: 16px; font-weight: 600;">
-              <span>🩸 Prevalencia de Anemia (Dx)</span>
-            </div>
-            <div style="flex: 1; position: relative; display: flex; justify-content: center; align-items: center;">
-              <canvas id="chart-anemia" style="max-height: 260px; max-width: 260px;"></canvas>
-            </div>
-          </div>
-
-          <!-- Gráfico 3: Cobertura de Vacunación -->
-          <div class="card chart-card" style="padding: 20px; display: flex; flex-direction: column; min-height: 350px;">
-            <div class="card-title" style="margin-bottom: 15px; font-size: 16px; font-weight: 600;">
-              <span>💉 Cobertura de Vacunas Clave (%)</span>
-            </div>
-            <div style="flex: 1; position: relative;">
-              <canvas id="chart-vacunas"></canvas>
-            </div>
-          </div>
-
-          <!-- Gráfico 4: Cobertura CRED por Edades -->
-          <div class="card chart-card" style="padding: 20px; display: flex; flex-direction: column; min-height: 350px;">
-            <div class="card-title" style="margin-bottom: 15px; font-size: 16px; font-weight: 600;">
-              <span>📈 Avance de Controles CRED (%)</span>
-            </div>
-            <div style="flex: 1; position: relative;">
-              <canvas id="chart-cred"></canvas>
-            </div>
-          </div>
-        </div>
-
-        <!-- Buscador y Lista de Pacientes -->
-        <div class="card">
-          <div class="card-title">🔍 Búsqueda de Pacientes</div>
-          <div class="action-bar">
-            <div class="search-box">
-              <span class="search-icon">🔍</span>
-              <input type="text" class="search-input" id="global-search" placeholder="Buscar por DNI, Nombres y Apellidos, o Historia Clínica...">
-            </div>
-            <div style="min-width: 190px;">
-              <select id="filter-etapa" style="height: 100%; padding: 12px 14px; border-radius: var(--radius-md); border: 1.5px solid var(--border-color); width: 100%;">
-                <option value="all">Todas las Etapas</option>
-                <option value="rn">Recién Nacido (&lt; 1 mes)</option>
-                <option value="1_11m">1 a 11 Meses</option>
-                <option value="1_4a">1 a 4 Años</option>
-                <option value="anemia_si">Con Anemia (Dx: SI)</option>
-              </select>
-            </div>
-          </div>
-          
-          <div class="table-container">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>HC</th>
-                  <th>DNI/CNV</th>
-                  <th>Nombres y Apellidos</th>
-                  <th>Sexo</th>
-                  <th>F. Nacimiento</th>
-                  <th>Edad</th>
-                  <th>Tipo Seguimiento</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="pacientes-table-body">
-                <!-- Se rellena dinámicamente con JavaScript -->
-              </tbody>
-            </table>
-          </div>
-          <div id="pacientes-pagination" class="pagination-bar" style="display: none;"></div>
-        </div>
-      </section>
-
-      <!-- ==================== VISTA: AGENDA Y ALERTAS ==================== -->
-      <section id="agenda" class="view-section">
-        <div class="page-header">
-          <div class="page-title">
-            <h1>📅 Agenda y Alertas de Seguimiento</h1>
-            <p>Controles CRED y Visitas Domiciliarias vencidas o próximas a vencer</p>
-          </div>
-          <a href="#dashboard" class="btn btn-outline">
-            <span>⬅️</span> Volver al Panel
-          </a>
-        </div>
-
-        <div class="card">
-          <div class="action-bar" style="align-items: center;">
-            <div class="search-box">
-              <span class="search-icon">🔍</span>
-              <input type="text" class="search-input" id="agenda-search" placeholder="Buscar niño, HC, comunidad o actividad...">
-            </div>
-            <div style="min-width: 230px;">
-              <select id="agenda-filter-range" style="padding: 12px 14px; border-radius: var(--radius-md); border: 1.5px solid var(--border-color); width: 100%;">
-                <option value="vencidos_y_proximos">🚨 Vencidos y Próximos (7 días)</option>
-                <option value="solo_vencidos">🔴 Solo Vencidos (últimos 90 días)</option>
-                <option value="proximos_7">🟡 Próximos 7 días</option>
-                <option value="proximos_15">🟢 Próximos 15 días</option>
-              </select>
-            </div>
-          </div>
-
-          <div id="agenda-summary" style="margin-bottom: 15px; font-size: 14px; color: var(--text-muted);"></div>
-
-          <div class="table-container">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Niño (HC)</th>
-                  <th>Edad</th>
-                  <th>Actividad Pendiente</th>
-                  <th>Fecha Programada</th>
-                  <th>Estado</th>
-                  <th>Celular Madre</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="agenda-table-body">
-                <!-- Se rellena dinámicamente con JavaScript -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================== VISTA: REGISTRO PACIENTE ==================== -->
-      <section id="registro-paciente" class="view-section">
-        <div class="page-header">
-          <div class="page-title">
-            <h1>Registrar Nuevo Niño</h1>
-            <p>Ingresa los datos generales del paciente para iniciar el seguimiento</p>
-          </div>
-        </div>
-
-        <div class="card">
-          <!-- Pasos del Wizard -->
-          <div class="wizard-steps">
-            <div class="wizard-step-line"></div>
-            <div class="step-item active" id="step-1">
-              <div class="step-indicator">1</div>
-              <div class="step-label">Datos del Niño</div>
-            </div>
-            <div class="step-item" id="step-2">
-              <div class="step-indicator">2</div>
-              <div class="step-label">Datos de la Madre</div>
-            </div>
-            <div class="step-item" id="step-3">
-              <div class="step-indicator">3</div>
-              <div class="step-label">Clasificación CRED</div>
-            </div>
-          </div>
-
-          <form id="registro-paciente-form" onsubmit="return false;">
-            
-            <!-- PASO 1: Datos del Niño -->
-            <div class="wizard-panel active" id="step-panel-1">
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="reg-hc">N° Historia Clínica *</label>
-                  <input type="text" id="reg-hc" placeholder="Ej: 26490-D" required>
-                </div>
-                <div class="form-group">
-                  <label for="reg-dni">N° DNI (Niño)</label>
-                  <input type="text" id="reg-dni" placeholder="8 dígitos" maxlength="8">
-                </div>
-                <div class="form-group">
-                  <label for="reg-cnv">N° CNV (Cód. Nacido Vivo)</label>
-                  <input type="text" id="reg-cnv" placeholder="Ej: 94497072">
-                </div>
-                <div class="form-group full-width">
-                  <label for="reg-nombres">Nombres y Apellidos Completos *</label>
-                  <input type="text" id="reg-nombres" placeholder="Ej: JUAN PEREZ GOMEZ" required>
-                </div>
-                <div class="form-group">
-                  <label for="reg-fecha-nac">Fecha de Nacimiento *</label>
-                  <input type="date" id="reg-fecha-nac" required>
-                </div>
-                <div class="form-group">
-                  <label for="reg-sexo">Sexo *</label>
-                  <select id="reg-sexo" required>
-                    <option value="">Seleccione...</option>
-                    <option value="M">Masculino (M)</option>
-                    <option value="F">Femenino (F)</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="reg-peso">Peso al nacer (kg)</label>
-                  <input type="number" step="0.001" id="reg-peso" placeholder="Ej: 3.250">
-                </div>
-                <div class="form-group">
-                  <label for="reg-sem-gest">Semanas de Gestación</label>
-                  <input type="number" id="reg-sem-gest" placeholder="Ej: 39">
-                </div>
-                <div class="form-group">
-                  <label for="reg-distrito">Distrito *</label>
-                  <select id="reg-distrito" required>
-                    <option value="SAN SEBASTIAN">San Sebastián</option>
-                    <option value="CUSCO">Cusco</option>
-                    <option value="WANCHAQ">Wanchaq</option>
-                    <option value="SANTIAGO">Santiago</option>
-                    <option value="SAN JERONIMO">San Jerónimo</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="reg-comunidad">Comunidad / Sector</label>
-                  <input type="text" id="reg-comunidad" placeholder="Ej: Los Nogales">
-                </div>
-              </div>
-            </div>
-
-            <!-- PASO 2: Datos de la Madre -->
-            <div class="wizard-panel" id="step-panel-2">
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="reg-dni-madre">DNI de la Madre</label>
-                  <input type="text" id="reg-dni-madre" placeholder="8 dígitos" maxlength="8">
-                </div>
-                <div class="form-group full-width">
-                  <label for="reg-nombre-madre">Nombres y Apellidos de la Madre</label>
-                  <input type="text" id="reg-nombre-madre" placeholder="Ej: MARIA GOMEZ QUISPE">
-                </div>
-                <div class="form-group">
-                  <label for="reg-celular-madre">Número de Celular</label>
-                  <input type="tel" id="reg-celular-madre" placeholder="Ej: 984157626">
-                </div>
-              </div>
-            </div>
-
-            <!-- PASO 3: Clasificación CRED -->
-            <div class="wizard-panel" id="step-panel-3">
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="reg-eess">Establecimiento de Salud (E.E.S.S)</label>
-                  <input type="text" id="reg-eess" value="IPRESS SAN SEBASTIAN" readonly>
-                </div>
-                <div class="form-group">
-                  <label for="reg-tipo-seguimiento">Tipo de Seguimiento / Programa CRED *</label>
-                  <select id="reg-tipo-seguimiento" required>
-                    <option value="termino">Seguimiento Niños a Término</option>
-                    <option value="bpn">Seguimiento Niñ@ BPN Prematuros</option>
-                  </select>
-                </div>
-              </div>
-              <div style="margin-top: 20px; background-color: var(--primary-light); padding: 15px; border-radius: var(--radius-md); font-size: 14px; color: var(--primary);">
-                💡 El tipo de seguimiento determinará los controles específicos programados en su línea de tiempo (como los controles diferenciados de 1 a 11 meses para BPN/Prematuros).
-              </div>
-            </div>
-
-            <!-- Botones de Acción del Formulario -->
-            <div class="form-actions">
-              <button type="button" class="btn btn-outline" id="prev-step-btn" style="display: none;">Atrás</button>
-              <button type="button" class="btn btn-primary" id="next-step-btn" style="margin-left: auto;">Siguiente</button>
-            </div>
-
-          </form>
-        </div>
-      </section>
-
-      <!-- ==================== VISTA: TIMELINE CRED ==================== -->
-      <section id="seguimiento-cred" class="view-section">
-        <div class="page-header">
-          <div class="page-title">
-            <h1>Seguimiento CRED (Control de Crecimiento)</h1>
-            <p>Registra y visualiza los controles integrales del niño</p>
-          </div>
-          <a href="#dashboard" class="btn btn-outline">
-            <span>⬅️</span> Volver
-          </a>
-        </div>
-
-        <div id="cred-paciente-info">
-          <!-- Se carga dinámicamente con JS -->
-        </div>
-
-        <div class="card">
-          <!-- Pestañas de edad para simplificar las 290 columnas -->
-          <div class="tab-container" id="cred-tabs">
-            <!-- Se carga dinámicamente con JS -->
-          </div>
-
-          <!-- Contenedor del Timeline -->
-          <div id="cred-timeline-container">
-            <!-- Se carga dinámicamente con JS -->
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================== VISTA: TIMELINE ANEMIA ==================== -->
-      <section id="seguimiento-anemia" class="view-section">
-        <div class="page-header">
-          <div class="page-title">
-            <h1>Módulo de Anemia y Suplementación</h1>
-            <p>Tratamiento, dosaje de HB, visitas domiciliarias y suplementación post-recuperación</p>
-          </div>
-          <a href="#dashboard" class="btn btn-outline">
-            <span>⬅️</span> Volver
-          </a>
-        </div>
-
-        <div id="anemia-paciente-info">
-          <!-- Se carga dinámicamente con JS -->
-        </div>
-
-        <div class="card">
-          <div class="tab-container" id="anemia-tabs">
-            <!-- Se carga dinámicamente con JS -->
-          </div>
-
-          <!-- Contenedor del Timeline Anemia -->
-          <div id="anemia-timeline-container">
-            <!-- Se carga dinámicamente con JS -->
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================== VISTA: REPORTES Y EXCEL ==================== -->
-      <section id="reportes" class="view-section">
-        <div class="page-header">
-          <div class="page-title">
-            <h1>Reportes y Exportación</h1>
-            <p>Genera reportes masivos compatibles con el formato Excel de la Red de Salud</p>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">📦 Exportar a Excel original del MINSA</div>
-          <div id="reportes-stats-container">
-            <!-- Se carga dinámicamente -->
-          </div>
-          <button class="btn btn-primary mt-4" id="export-excel-btn">
-            <span>📥</span> Descargar Excel Completo
-          </button>
-        </div>
-      </section>
-
-      <!-- ==================== VISTA: CONFIGURACIÓN / AJUSTES ==================== -->
-      <section id="ajustes" class="view-section">
-        <div class="page-header">
-          <div class="page-title">
-            <h1>Configuración del Sistema</h1>
-            <p>Configura la comunicación con la base de datos de Google Sheets</p>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">🔗 Conexión a la Base de Datos en Google Sheets</div>
-          <div class="form-grid">
-            <div class="form-group full-width">
-              <label for="api-url-input">URL de la Web App de Google Apps Script</label>
-              <input type="text" id="api-url-input" placeholder="https://script.google.com/macros/s/.../exec">
-              <span style="font-size: 13px; color: var(--text-muted); margin-top: 4px; display: block;">
-                Esta dirección se obtiene al "Desplegar como aplicación Web" el código en tu hoja de Google Sheets.
+        <form id="login-form" autocomplete="on">
+          <div class="field-group">
+            <label for="login-usuario">Usuario</label>
+            <div class="input-with-icon">
+              <span class="input-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
               </span>
+              <input type="text" id="login-usuario" placeholder="Ej: admin o sansebastian" required autocomplete="username">
             </div>
           </div>
-          <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px;">
-            <button class="btn btn-primary" id="save-api-btn">💾 Guardar Ajustes</button>
-            <button class="btn btn-secondary" id="test-api-btn">🔍 Probar Conexión</button>
+
+          <div class="field-group">
+            <label for="login-password">Contraseña</label>
+            <div class="input-with-icon">
+              <span class="input-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              <input type="password" id="login-password" placeholder="Tu contraseña" required autocomplete="current-password">
+              <button type="button" class="toggle-pwd-btn" id="toggle-pwd-btn" title="Mostrar/Ocultar contraseña">👁️</button>
+            </div>
           </div>
-          <div id="connection-test-result" style="margin-top: 15px; display: none;"></div>
-        </div>
 
-        <div class="card">
-          <div class="card-title">📖 Guía de Despliegue Rápido (100% Gratis)</div>
-          <div style="font-size: 14px; line-height: 1.6; color: var(--text-main);">
-            <ol style="margin-left: 20px;">
-              <li>Crea una nueva hoja de cálculo en tu cuenta de Google <strong>(estadisticamrcusco@gmail.com)</strong>.</li>
-              <li>Ve a <strong>Extensiones > Apps Script</strong>.</li>
-              <li>Pega el código del archivo <code>google_apps_script.js</code> que se encuentra en la carpeta del proyecto.</li>
-              <li>Haz clic en <strong>Implementar > Nueva implementación</strong>.</li>
-              <li>Selecciona Tipo: <strong>Aplicación web</strong>.</li>
-              <li>Configura: Ejecutar como <strong>"Yo (tu cuenta)"</strong> y Quién tiene acceso: <strong>"Cualquiera"</strong>.</li>
-              <li>Haz clic en Implementar, autoriza los permisos necesarios y copia la <strong>URL de la aplicación web</strong>.</li>
-              <li>Pega esa URL arriba y guarda los ajustes. ¡Listo para sincronizar!</li>
-            </ol>
-          </div>
-        </div>
-      </section>
+          <button type="submit" class="btn btn-primary btn-block btn-lg" id="login-submit-btn">
+            <span>Ingresar al Sistema</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
+        </form>
 
-    </main>
-
-  </div>
-
-  <!-- ==================== DIÁLOGOS Y MODALES ==================== -->
-  
-  <!-- MODAL: REGISTRAR/EDITAR CONTROL CRED -->
-  <div class="dialog-overlay" id="control-dialog">
-    <div class="dialog-box">
-      <div class="dialog-header">
-        <div>📝 Registrar Control: <span id="modal-actividad-title">Control</span></div>
-        <button class="dialog-close">&times;</button>
-      </div>
-      <div class="form-grid" style="grid-template-columns: 1fr;">
-        <!-- Inputs ocultos informativos -->
-        <input type="hidden" id="modal-mes-control">
-        <input type="hidden" id="modal-fecha-prog">
-        <input type="hidden" id="modal-act-type">
-        
-        <div class="form-group" id="modal-fecha-real-group">
-          <label for="modal-fecha-real" id="modal-fecha-real-label">Fecha de Realización *</label>
-          <input type="date" id="modal-fecha-real">
+        <div class="login-footer-hint">
+          <span>¿Necesitas ayuda? Contacta al Administrador de la Microred.</span>
         </div>
-        
-        <div class="form-group" id="modal-valor-select-group" style="display: none;">
-          <label for="modal-valor-select">Resultado *</label>
-          <select id="modal-valor-select">
-            <option value="">Seleccione...</option>
-          </select>
-        </div>
-
-        <div class="form-group" id="modal-valor-text-group">
-          <label for="modal-valor" id="modal-valor-label">Valor (Días / Resultado / TA / PR)</label>
-          <input type="text" id="modal-valor" placeholder="Ej: TA, PR, H. REGIONAL">
-        </div>
-        
-        <div class="form-group">
-          <label for="modal-obs">Observaciones</label>
-          <textarea id="modal-obs" rows="3" placeholder="Ingresa alguna observación relevante..."></textarea>
-        </div>
-      </div>
-      <div class="form-actions" style="margin-top: 20px; padding-top: 15px;">
-        <button class="btn btn-outline dialog-cancel-btn">Cancelar</button>
-        <button class="btn btn-primary" id="save-control-btn" style="margin-left: auto;">Guardar Control</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: REGISTRAR/EDITAR CONTROL ANEMIA -->
+  <!-- ==================== APLICACIÓN PRINCIPAL ==================== -->
+  <div id="app-shell" class="app-shell" style="display: none;">
+
+    <!-- Overlay móvil para sidebar -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-badge">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">CRED Multi-Red</div>
+          <div class="brand-sub" id="sidebar-eess-name">Cargando...</div>
+        </div>
+        <button class="sidebar-close-btn" id="sidebar-close-btn" aria-label="Cerrar menú">&times;</button>
+      </div>
+
+      <div class="sidebar-user-chip">
+        <div class="user-avatar" id="sidebar-avatar">E</div>
+        <div class="user-meta">
+          <div class="user-name" id="sidebar-user-name">Usuario</div>
+          <span class="role-badge" id="sidebar-role-badge">E.E.S.S.</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Principal</div>
+        <ul class="menu-list">
+          <li class="menu-item active" data-route="dashboard">
+            <a href="#dashboard"><span class="nav-ico">📊</span><span class="nav-txt">Panel Principal</span></a>
+          </li>
+          <li class="menu-item" data-route="agenda">
+            <a href="#agenda"><span class="nav-ico">📅</span><span class="nav-txt">Alertas y Agenda</span><span class="nav-badge" id="nav-alert-count" style="display:none;">0</span></a>
+          </li>
+          <li class="menu-item" data-route="registro-paciente">
+            <a href="#registro-paciente"><span class="nav-ico">👶</span><span class="nav-txt">Registrar Niño</span></a>
+          </li>
+          <li class="menu-item" data-route="reportes">
+            <a href="#reportes"><span class="nav-ico">📥</span><span class="nav-txt">Reportes Excel</span></a>
+          </li>
+        </ul>
+
+        <div class="nav-label admin-only" style="display: none;">Administración</div>
+        <ul class="menu-list admin-only" style="display: none;">
+          <li class="menu-item" data-route="admin">
+            <a href="#admin"><span class="nav-ico">🏥</span><span class="nav-txt">Panel Administrador</span></a>
+          </li>
+          <li class="menu-item" data-route="auditoria">
+            <a href="#auditoria"><span class="nav-ico">🛡️</span><span class="nav-txt">Auditoría</span></a>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn-sidebar-ghost" id="btn-global-search-shortcut" title="Buscar niño rápido (Ctrl+K)">
+          <span>🔍 Buscar rápido</span>
+          <kbd>Ctrl+K</kbd>
+        </button>
+        <button class="btn-sidebar-logout" id="logout-btn">
+          <span>🚪 Cerrar Sesión</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <div class="main-wrapper">
+      <!-- Topbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="hamburger-btn" id="hamburger-btn" aria-label="Abrir menú">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="topbar-breadcrumb">
+            <span class="live-dot" title="Conectado en tiempo real"></span>
+            <span id="topbar-title">Panel Principal</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="topbar-eess-selector admin-only" style="display: none;">
+            <select id="admin-eess-filter" title="Filtrar por establecimiento">
+              <option value="all">🏥 Todos los E.E.S.S.</option>
+            </select>
+          </div>
+          <button class="btn btn-soft btn-sm" id="btn-open-tutorial" title="Ver guía del módulo actual">
+            <span>❓</span><span class="hide-xs">Tutorial</span>
+          </button>
+          <button class="btn btn-soft btn-sm" id="btn-refresh-data" title="Recargar datos">
+            <span>🔄</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="main-content">
+
+        <!-- ==================== VISTA: DASHBOARD ==================== -->
+        <section id="dashboard" class="view-section active">
+          <div class="hero-banner">
+            <div class="hero-banner-text">
+              <div class="hero-eyebrow" id="dash-eess-eyebrow">IPRESS SAN SEBASTIAN</div>
+              <h1>Hola, <span id="dash-greeting-name">Equipo CRED</span> 👋</h1>
+              <p>Visualiza el avance de controles, coberturas de vacunación y prevalencia de anemia en tiempo real.</p>
+              <div class="hero-actions">
+                <a href="#registro-paciente" class="btn btn-primary">➕ Registrar Niño</a>
+                <a href="#agenda" class="btn btn-glass">📅 Ver Alertas de Hoy</a>
+              </div>
+            </div>
+            <div id="dash-svg-slot" class="hero-svg-slot"></div>
+          </div>
+
+          <!-- KPIs -->
+          <div class="stat-grid">
+            <div class="stat-card">
+              <div class="stat-top">
+                <span class="stat-label">Total Pacientes</span>
+                <div class="stat-icon teal">👥</div>
+              </div>
+              <div class="stat-value" id="stat-total-pacientes">0</div>
+              <div class="stat-foot">Registrados en padrón</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-top">
+                <span class="stat-label">Niños a Término</span>
+                <div class="stat-icon green">🌱</div>
+              </div>
+              <div class="stat-value" id="stat-termino">0</div>
+              <div class="stat-foot">Seguimiento regular</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-top">
+                <span class="stat-label">BPN / Prematuros</span>
+                <div class="stat-icon amber">🍼</div>
+              </div>
+              <div class="stat-value" id="stat-bpn">0</div>
+              <div class="stat-foot">Prioridad neonatal</div>
+            </div>
+            <div class="stat-card clickable" onclick="window.location.hash='#agenda'">
+              <div class="stat-top">
+                <span class="stat-label">Alertas Activas</span>
+                <div class="stat-icon rose">🚨</div>
+              </div>
+              <div class="stat-value" id="stat-alertas">0</div>
+              <div class="stat-foot">Vencidos y próximos 7d →</div>
+            </div>
+          </div>
+
+          <!-- Filtros de Gráficos y Tabla -->
+          <div class="card filter-card">
+            <div class="filter-row">
+              <span class="filter-label">🔍 Filtros:</span>
+              <select id="filter-tipo"><option value="all">Todos los Programas</option><option value="termino">A Término</option><option value="bpn">BPN / Prematuros</option></select>
+              <select id="filter-sexo"><option value="all">Todos los Sexos</option><option value="M">Masculino (M)</option><option value="F">Femenino (F)</option></select>
+              <select id="filter-comunidad"><option value="all">Todas las Comunidades</option></select>
+              <select id="filter-etapa">
+                <option value="all">Todas las Etapas</option>
+                <option value="rn">Recién Nacido (&lt; 1m)</option>
+                <option value="1_11m">1 a 11 Meses</option>
+                <option value="1_4a">1 a 4 Años</option>
+                <option value="anemia_si">Con Anemia (Dx: SI)</option>
+              </select>
+              <button class="btn btn-outline btn-sm" id="clear-filters-btn">Limpiar</button>
+            </div>
+          </div>
+
+          <!-- Gráficos -->
+          <div class="charts-grid">
+            <div class="card chart-card">
+              <div class="card-title">📊 Distribución por Programa y Sexo</div>
+              <div class="chart-wrap"><canvas id="chart-demografia"></canvas></div>
+            </div>
+            <div class="card chart-card">
+              <div class="card-title">🩸 Prevalencia de Anemia (Dx)</div>
+              <div class="chart-wrap chart-center"><canvas id="chart-anemia"></canvas></div>
+            </div>
+            <div class="card chart-card">
+              <div class="card-title">💉 Cobertura de Vacunas Clave (%)</div>
+              <div class="chart-wrap"><canvas id="chart-vacunas"></canvas></div>
+            </div>
+            <div class="card chart-card">
+              <div class="card-title">📈 Avance de Controles CRED (%)</div>
+              <div class="chart-wrap"><canvas id="chart-cred"></canvas></div>
+            </div>
+          </div>
+
+          <!-- Tabla de Pacientes -->
+          <div class="card">
+            <div class="card-header-flex">
+              <div class="card-title">👶 Padrón de Pacientes</div>
+              <div class="search-box compact">
+                <span class="search-ico">🔍</span>
+                <input type="text" id="global-search" placeholder="Buscar DNI, Nombres o HC...">
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>HC</th>
+                    <th>DNI / CNV</th>
+                    <th>Nombres y Apellidos</th>
+                    <th>Edad</th>
+                    <th>Programa</th>
+                    <th class="admin-only-col" style="display:none;">E.E.S.S.</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="pacientes-table-body"></tbody>
+              </table>
+            </div>
+            <div id="pacientes-pagination" class="pagination-bar"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA: ALERTAS Y AGENDA 2.0 ==================== -->
+        <section id="agenda" class="view-section">
+          <div class="page-header-row">
+            <div>
+              <h1 class="page-h1">📅 Alertas y Agenda de Seguimiento</h1>
+              <p class="page-sub">Prioriza llamadas, visitas domiciliarias y controles vencidos o próximos a vencer.</p>
+            </div>
+            <button class="btn btn-secondary" id="btn-export-agenda">📥 Exportar Hoja de Ruta</button>
+          </div>
+
+          <div class="agenda-kpi-grid">
+            <div class="mini-kpi danger" data-agenda-quick="solo_vencidos">
+              <div class="mini-kpi-val" id="ag-kpi-vencidos">0</div>
+              <div class="mini-kpi-lbl">🔴 Vencidos</div>
+            </div>
+            <div class="mini-kpi warning" data-agenda-quick="proximos_7">
+              <div class="mini-kpi-val" id="ag-kpi-semana">0</div>
+              <div class="mini-kpi-lbl">🟡 Esta Semana (0-7d)</div>
+            </div>
+            <div class="mini-kpi info" data-agenda-quick="visitas">
+              <div class="mini-kpi-val" id="ag-kpi-visitas">0</div>
+              <div class="mini-kpi-lbl">🏠 Visitas Domicil.</div>
+            </div>
+            <div class="mini-kpi rose" data-agenda-quick="vacunas">
+              <div class="mini-kpi-val" id="ag-kpi-vacunas">0</div>
+              <div class="mini-kpi-lbl">💉 Vacunas Pend.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="filter-row wrap">
+              <div class="search-box compact flex-1">
+                <span class="search-ico">🔍</span>
+                <input type="text" id="agenda-search" placeholder="Buscar niño, HC, comunidad o actividad...">
+              </div>
+              <select id="agenda-filter-range">
+                <option value="vencidos_y_proximos">🚨 Vencidos y Próximos (7d)</option>
+                <option value="solo_vencidos">🔴 Solo Vencidos (últimos 90d)</option>
+                <option value="proximos_7">🟡 Próximos 7 días</option>
+                <option value="proximos_15">🟢 Próximos 15 días</option>
+              </select>
+              <select id="agenda-filter-tipo">
+                <option value="all">Todas las Actividades</option>
+                <option value="cred">Solo Controles CRED</option>
+                <option value="vacunas">Solo Vacunas</option>
+                <option value="visitas">Solo Visitas Domiciliarias</option>
+                <option value="hierro">Solo Hierro / Dosajes Hb</option>
+              </select>
+              <select id="agenda-filter-comunidad">
+                <option value="all">Todas las Comunidades</option>
+              </select>
+            </div>
+
+            <div id="agenda-summary" class="agenda-summary"></div>
+            <div id="agenda-empty-svg" style="display:none; text-align:center; padding: 30px;"></div>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Niño (HC / Comunidad)</th>
+                    <th>Edad</th>
+                    <th>Actividad Pendiente</th>
+                    <th>F. Programada</th>
+                    <th>Estado</th>
+                    <th>Celular Madre</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="agenda-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA: REGISTRO PACIENTE ==================== -->
+        <section id="registro-paciente" class="view-section">
+          <div class="page-header-row">
+            <div>
+              <h1 class="page-h1">👶 Registrar Nuevo Niño</h1>
+              <p class="page-sub">Verificación automática contra duplicados en toda la red de establecimientos.</p>
+            </div>
+            <div id="reg-svg-slot" class="mini-hero-svg"></div>
+          </div>
+
+          <div class="card wizard-card">
+            <div class="wizard-steps">
+              <div class="wizard-line" id="wizard-line"></div>
+              <div class="step-item active" data-step="1"><div class="step-dot">1</div><span>Datos del Niño</span></div>
+              <div class="step-item" data-step="2"><div class="step-dot">2</div><span>Datos de la Madre</span></div>
+              <div class="step-item" data-step="3"><div class="step-dot">3</div><span>Clasificación CRED</span></div>
+            </div>
+
+            <form id="registro-paciente-form" onsubmit="return false;">
+              <div class="wizard-panel active" id="step-panel-1">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="reg-hc">N° Historia Clínica *</label>
+                    <input type="text" id="reg-hc" placeholder="Ej: 26490-D">
+                  </div>
+                  <div class="form-group">
+                    <label for="reg-dni">N° DNI (Niño)</label>
+                    <input type="text" id="reg-dni" placeholder="8 dígitos" maxlength="8">
+                  </div>
+                  <div class="form-group">
+                    <label for="reg-cnv">N° CNV (Cód. Nacido Vivo)</label>
+                    <input type="text" id="reg-cnv" placeholder="Ej: 94497072" maxlength="12">
+                  </div>
+                  <div class="form-group col-span-full" id="reg-dup-alert-wrap" style="display:none;"></div>
+                  <div class="form-group col-span-2">
+                    <label for="reg-nombres">Nombres y Apellidos Completos *</label>
+                    <input type="text" id="reg-nombres" placeholder="Ej: JUAN PEREZ GOMEZ">
+                  </div>
+                  <div class="form-group">
+                    <label for="reg-fecha-nac">Fecha de Nacimiento *</label>
+                    <input type="date" id="reg-fecha-nac">
+                  </div>
+                  <div class="form-group">
+                    <label for="reg-sexo">Sexo *</label>
+                    <select id="reg-sexo">
+                      <option value="">Seleccione...</option>
+                      <option value="M">Masculino (M)</option>
+                      <option value="F">Femenino (F)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="reg-peso">Peso al nacer (kg)</label>
+                    <input type="number" step="0.001" id="reg-peso" placeholder="Ej: 3.250">
+                  </div>
+                  <div class="form-group">
+                    <label for="reg-sem-gest">Semanas de Gestación</label>
+                    <input type="number" id="reg-sem-gest" placeholder="Ej: 39">
+                  </div>
+                  <div class="form-group">
+                    <label for="reg-distrito">Distrito</label>
+                    <input type="text" id="reg-distrito" value="SAN SEBASTIAN">
+                  </div>
+                  <div class="form-group">
+                    <label for="reg-comunidad">Comunidad / Sector</label>
+                    <input type="text" id="reg-comunidad" placeholder="Ej: Los Nogales">
+                  </div>
+                </div>
+              </div>
+
+              <div class="wizard-panel" id="step-panel-2">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="reg-dni-madre">DNI de la Madre</label>
+                    <input type="text" id="reg-dni-madre" placeholder="8 dígitos" maxlength="8">
+                  </div>
+                  <div class="form-group col-span-2">
+                    <label for="reg-nombre-madre">Nombres y Apellidos de la Madre</label>
+                    <input type="text" id="reg-nombre-madre" placeholder="Ej: MARIA GOMEZ QUISPE">
+                  </div>
+                  <div class="form-group">
+                    <label for="reg-celular-madre">Celular (para alertas WhatsApp)</label>
+                    <input type="tel" id="reg-celular-madre" placeholder="Ej: 984157626" maxlength="12">
+                  </div>
+                </div>
+              </div>
+
+              <div class="wizard-panel" id="step-panel-3">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="reg-eess-select">Establecimiento de Salud (E.E.S.S.) *</label>
+                    <select id="reg-eess-select"></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="reg-tipo-seguimiento">Tipo de Seguimiento *</label>
+                    <select id="reg-tipo-seguimiento">
+                      <option value="termino">Niños a Término</option>
+                      <option value="bpn">BPN / Prematuros</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="info-callout">
+                  💡 <strong>Clasificación automática:</strong> si el peso al nacer es menor a <code>2.500 kg</code> o tiene menos de <code>37</code> semanas de gestación, te sugerimos clasificarlo como <strong>BPN / Prematuro</strong>.
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <button type="button" class="btn btn-outline" id="prev-step-btn" style="display:none;">⬅️ Atrás</button>
+                <button type="button" class="btn btn-primary ml-auto" id="next-step-btn">Siguiente ➡️</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA: SEGUIMIENTO CRED ==================== -->
+        <section id="seguimiento-cred" class="view-section">
+          <div class="page-header-row">
+            <div>
+              <h1 class="page-h1">📈 Seguimiento CRED</h1>
+              <p class="page-sub">Usa <strong>Registro Rápido</strong> para guardar todo un control mensual en segundos.</p>
+            </div>
+            <div class="header-btn-group">
+              <button class="btn btn-primary" id="btn-open-batch-cred">⚡ Registro Rápido del Mes</button>
+              <a href="#dashboard" class="btn btn-outline">⬅️ Volver</a>
+            </div>
+          </div>
+
+          <div id="cred-paciente-info"></div>
+
+          <div class="card">
+            <div class="cred-toolbar">
+              <div class="tab-container" id="cred-tabs"></div>
+              <label class="switch-label">
+                <input type="checkbox" id="cred-only-pending">
+                <span>Solo pendientes</span>
+              </label>
+            </div>
+            <div id="cred-timeline-container"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA: SEGUIMIENTO ANEMIA ==================== -->
+        <section id="seguimiento-anemia" class="view-section">
+          <div class="page-header-row">
+            <div>
+              <h1 class="page-h1">🩸 Anemia y Suplementación</h1>
+              <p class="page-sub">Tratamiento, controles de hemoglobina y suplementación preventiva post-recuperación.</p>
+            </div>
+            <a href="#dashboard" class="btn btn-outline">⬅️ Volver</a>
+          </div>
+
+          <div id="anemia-paciente-info"></div>
+
+          <div class="card chart-card" id="hb-chart-card" style="display:none;">
+            <div class="card-title">📈 Evolución de Hemoglobina (Hb g/dL)</div>
+            <div class="chart-wrap" style="height: 220px;"><canvas id="chart-hb-paciente"></canvas></div>
+          </div>
+
+          <div class="card">
+            <div class="tab-container" id="anemia-tabs"></div>
+            <div id="anemia-timeline-container"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA: REPORTES EXCEL ==================== -->
+        <section id="reportes" class="view-section">
+          <div class="page-header-row">
+            <div>
+              <h1 class="page-h1">📥 Reportes y Exportación MINSA</h1>
+              <p class="page-sub">Descarga el padrón y controles con fórmulas limpias y colores normativos.</p>
+            </div>
+            <div id="reportes-svg-slot" class="mini-hero-svg"></div>
+          </div>
+
+          <div class="card">
+            <div id="reportes-stats-container"></div>
+            <div class="header-btn-group mt-4">
+              <button class="btn btn-primary btn-lg" id="export-excel-btn">📥 Descargar Excel Completo (CRED + Anemia)</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA: PANEL ADMINISTRADOR ==================== -->
+        <section id="admin" class="view-section">
+          <div class="page-header-row">
+            <div>
+              <h1 class="page-h1">🏥 Panel Administrador de Red</h1>
+              <p class="page-sub">Crea establecimientos, gestiona usuarios y compara coberturas entre sedes.</p>
+            </div>
+            <button class="btn btn-primary" id="btn-open-new-eess">➕ Nuevo Establecimiento</button>
+          </div>
+
+          <div class="card chart-card">
+            <div class="card-title">📊 Comparativo de Pacientes por Establecimiento</div>
+            <div class="chart-wrap" style="height: 260px;"><canvas id="chart-admin-comparativo"></canvas></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">🏥 Establecimientos Registrados</div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>RENIPRESS</th>
+                    <th>Establecimiento</th>
+                    <th>Distrito</th>
+                    <th>Pacientes</th>
+                    <th>A Término / BPN</th>
+                    <th>Controles CRED</th>
+                    <th>Anemia (SI)</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-eess-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">👤 Usuarios de Acceso</div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Usuario</th>
+                    <th>Nombre</th>
+                    <th>Rol</th>
+                    <th>Establecimiento</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-users-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA: AUDITORÍA (ADMIN) ==================== -->
+        <section id="auditoria" class="view-section">
+          <div class="page-header-row">
+            <div>
+              <h1 class="page-h1">🛡️ Registro de Auditoría</h1>
+              <p class="page-sub">Historial de eliminaciones, transferencias entre sedes y creación de establecimientos.</p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha / Hora</th>
+                    <th>Acción</th>
+                    <th>Usuario</th>
+                    <th>Registro</th>
+                    <th>Detalle</th>
+                  </tr>
+                </thead>
+                <tbody id="auditoria-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODALES ==================== -->
+
+  <!-- Modal Control CRED Individual -->
+  <div class="dialog-overlay" id="control-dialog">
+    <div class="dialog-box">
+      <div class="dialog-header">
+        <div>📝 <span id="modal-actividad-title">Control</span></div>
+        <button class="dialog-close">&times;</button>
+      </div>
+      <div class="form-grid single">
+        <input type="hidden" id="modal-mes-control">
+        <input type="hidden" id="modal-fecha-prog">
+        <input type="hidden" id="modal-act-type">
+
+        <div class="form-group">
+          <label for="modal-fecha-real" id="modal-fecha-real-label">Fecha de Realización *</label>
+          <input type="date" id="modal-fecha-real">
+        </div>
+        <div class="form-group" id="modal-valor-select-group" style="display:none;">
+          <label for="modal-valor-select">Resultado *</label>
+          <select id="modal-valor-select"><option value="">Seleccione...</option></select>
+        </div>
+        <div class="form-group" id="modal-valor-text-group">
+          <label for="modal-valor" id="modal-valor-label">Valor / Nota</label>
+          <input type="text" id="modal-valor" placeholder="Ej: TA, PR, H. REGIONAL">
+        </div>
+        <div class="form-group">
+          <label for="modal-obs">Observaciones</label>
+          <textarea id="modal-obs" rows="3" placeholder="Alguna observación relevante..."></textarea>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn-outline dialog-cancel-btn">Cancelar</button>
+        <button class="btn btn-primary" id="save-control-btn">💾 Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Registro Rápido en Lote -->
+  <div class="dialog-overlay" id="batch-cred-dialog">
+    <div class="dialog-box dialog-lg">
+      <div class="dialog-header">
+        <div>⚡ Registro Rápido en Lote — <span id="batch-tab-title">RN</span></div>
+        <button class="dialog-close">&times;</button>
+      </div>
+      <div class="batch-top-bar">
+        <div class="form-group">
+          <label for="batch-mes-select">Mes / Bloque</label>
+          <select id="batch-mes-select"></select>
+        </div>
+        <div class="form-group">
+          <label for="batch-fecha-input">Fecha de Atención (para todos)</label>
+          <input type="date" id="batch-fecha-input">
+        </div>
+      </div>
+      <div class="batch-list" id="batch-items-list"></div>
+      <div class="dialog-actions">
+        <button class="btn btn-outline dialog-cancel-btn">Cancelar</button>
+        <button class="btn btn-primary" id="save-batch-cred-btn">💾 Guardar Seleccionados</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Control Anemia -->
   <div class="dialog-overlay" id="anemia-dialog">
     <div class="dialog-box">
       <div class="dialog-header">
         <div>🩸 Registrar Control de Anemia</div>
         <button class="dialog-close">&times;</button>
       </div>
-      <div class="form-grid" style="grid-template-columns: 1fr;">
+      <div class="form-grid single">
         <input type="hidden" id="modal-anemia-fase">
         <input type="hidden" id="modal-anemia-ciclo">
         <input type="hidden" id="modal-anemia-actividad">
-        
+
         <div class="form-group">
           <label for="modal-anemia-fecha-real">Fecha de Realización *</label>
-          <input type="date" id="modal-anemia-fecha-real" required>
+          <input type="date" id="modal-anemia-fecha-real">
         </div>
-        
         <div class="form-group">
-          <label for="modal-anemia-valor">Valor (Hb / Días / Dosis / TA / PR)</label>
-          <input type="text" id="modal-anemia-valor" placeholder="Ej: Hb 11.2, 30 días, etc.">
+          <label for="modal-anemia-valor">Valor (Hb g/dL, Días, SI/NO, TA/PR)</label>
+          <input type="text" id="modal-anemia-valor" placeholder="Ej: 10.8 o Hb 11.2">
         </div>
-        
         <div class="form-group">
           <label for="modal-anemia-obs">Observaciones</label>
-          <textarea id="modal-anemia-obs" rows="3" placeholder="Ej: Toleró bien el sulfato ferroso, etc."></textarea>
+          <textarea id="modal-anemia-obs" rows="3" placeholder="Ej: Toleró bien el sulfato ferroso"></textarea>
         </div>
       </div>
-      <div class="form-actions" style="margin-top: 20px; padding-top: 15px;">
+      <div class="dialog-actions">
         <button class="btn btn-outline dialog-cancel-btn">Cancelar</button>
-        <button class="btn btn-primary" id="save-anemia-btn" style="margin-left: auto;">Guardar Registro</button>
+        <button class="btn btn-primary" id="save-anemia-btn">💾 Guardar Registro</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: EDITAR DATOS DEL PACIENTE -->
+  <!-- Modal Editar Paciente -->
   <div class="dialog-overlay" id="edit-paciente-dialog">
-    <div class="dialog-box" style="max-width: 600px;">
+    <div class="dialog-box dialog-lg">
       <div class="dialog-header">
         <div>✏️ Editar Datos del Niño</div>
-        <button class="dialog-close" onclick="document.getElementById('edit-paciente-dialog').classList.remove('active')">&times;</button>
+        <button class="dialog-close">&times;</button>
       </div>
       <form id="edit-paciente-form" onsubmit="App.savePacienteEdited(); return false;">
         <input type="hidden" id="edit-p-id">
-        
-        <div class="form-grid" style="grid-template-columns: 1fr 1fr; gap: 15px; max-height: 70vh; overflow-y: auto; padding-right: 5px;">
-          <!-- Datos del Niño -->
-          <div class="form-group">
-            <label for="edit-p-hc">N° Historia Clínica *</label>
-            <input type="text" id="edit-p-hc" required>
-          </div>
-          <div class="form-group">
-            <label for="edit-p-dni">DNI / CNV (No modificable)</label>
-            <input type="text" id="edit-p-dni" disabled style="background-color: var(--border-color); cursor: not-allowed;">
-          </div>
-          <div class="form-group full-width" style="grid-column: span 2;">
-            <label for="edit-p-nombres">Nombres y Apellidos Completos *</label>
-            <input type="text" id="edit-p-nombres" required>
-          </div>
-          <div class="form-group">
-            <label for="edit-p-fecha-nac">Fecha de Nacimiento *</label>
-            <input type="date" id="edit-p-fecha-nac" required>
-          </div>
-          <div class="form-group">
-            <label for="edit-p-sexo">Sexo *</label>
-            <select id="edit-p-sexo" required>
-              <option value="M">Masculino (M)</option>
-              <option value="F">Femenino (F)</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="edit-p-peso">Peso al nacer (kg)</label>
-            <input type="number" step="0.001" id="edit-p-peso">
-          </div>
-          <div class="form-group">
-            <label for="edit-p-sem-gest">Semanas de Gestación</label>
-            <input type="number" id="edit-p-sem-gest">
-          </div>
-          <div class="form-group">
-            <label for="edit-p-distrito">Distrito *</label>
-            <select id="edit-p-distrito" required>
-              <option value="SAN SEBASTIAN">San Sebastián</option>
-              <option value="CUSCO">Cusco</option>
-              <option value="WANCHAQ">Wanchaq</option>
-              <option value="SANTIAGO">Santiago</option>
-              <option value="SAN JERONIMO">San Jerónimo</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="edit-p-comunidad">Comunidad / Sector</label>
-            <input type="text" id="edit-p-comunidad">
-          </div>
-          
-          <!-- Datos de la Madre -->
-          <div class="form-group" style="grid-column: span 2; margin-top: 10px; border-top: 1px solid var(--border-color); padding-top: 10px;">
-            <strong style="color: var(--primary);">Datos de la Madre</strong>
-          </div>
-          <div class="form-group">
-            <label for="edit-p-dni-madre">DNI de la Madre</label>
-            <input type="text" id="edit-p-dni-madre" maxlength="8">
-          </div>
-          <div class="form-group">
-            <label for="edit-p-celular-madre">Celular de la Madre</label>
-            <input type="tel" id="edit-p-celular-madre">
-          </div>
-          <div class="form-group full-width" style="grid-column: span 2;">
-            <label for="edit-p-nombre-madre">Nombres de la Madre</label>
-            <input type="text" id="edit-p-nombre-madre">
-          </div>
-          
-          <!-- Programa -->
-          <div class="form-group" style="grid-column: span 2; margin-top: 10px; border-top: 1px solid var(--border-color); padding-top: 10px;">
-            <strong style="color: var(--primary);">Programa / Clasificación</strong>
-          </div>
-          <div class="form-group full-width" style="grid-column: span 2;">
-            <label for="edit-p-tipo-seguimiento">Tipo de Seguimiento *</label>
-            <select id="edit-p-tipo-seguimiento" required>
-              <option value="termino">Seguimiento Niños a Término</option>
-              <option value="bpn">Seguimiento Niñ@ BPN Prematuros</option>
-            </select>
-          </div>
+        <div class="form-grid">
+          <div class="form-group"><label>HC *</label><input type="text" id="edit-p-hc" required></div>
+          <div class="form-group"><label>DNI / CNV</label><input type="text" id="edit-p-dni" disabled></div>
+          <div class="form-group col-span-2"><label>Nombres y Apellidos *</label><input type="text" id="edit-p-nombres" required></div>
+          <div class="form-group"><label>F. Nacimiento *</label><input type="date" id="edit-p-fecha-nac" required></div>
+          <div class="form-group"><label>Sexo *</label><select id="edit-p-sexo" required><option value="M">M</option><option value="F">F</option></select></div>
+          <div class="form-group"><label>Peso nacer (kg)</label><input type="number" step="0.001" id="edit-p-peso"></div>
+          <div class="form-group"><label>Sem. Gestación</label><input type="number" id="edit-p-sem-gest"></div>
+          <div class="form-group"><label>Distrito</label><input type="text" id="edit-p-distrito"></div>
+          <div class="form-group"><label>Comunidad</label><input type="text" id="edit-p-comunidad"></div>
+          <div class="form-group"><label>DNI Madre</label><input type="text" id="edit-p-dni-madre" maxlength="8"></div>
+          <div class="form-group"><label>Celular Madre</label><input type="tel" id="edit-p-celular-madre"></div>
+          <div class="form-group col-span-2"><label>Nombres Madre</label><input type="text" id="edit-p-nombre-madre"></div>
+          <div class="form-group col-span-2"><label>Tipo de Seguimiento *</label><select id="edit-p-tipo-seguimiento"><option value="termino">A Término</option><option value="bpn">BPN / Prematuros</option></select></div>
         </div>
-        
-        <div class="form-actions" style="margin-top: 20px; padding-top: 15px; border-top: 1px solid var(--border-color);">
-          <button type="button" class="btn btn-outline" onclick="document.getElementById('edit-paciente-dialog').classList.remove('active')">Cancelar</button>
-          <button type="submit" class="btn btn-primary" style="margin-left: auto;">Guardar Cambios</button>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline dialog-cancel-btn">Cancelar</button>
+          <button type="submit" class="btn btn-primary">💾 Guardar Cambios</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- SCRIPTS DEL PROYECTO -->
+  <!-- Modal Nuevo E.E.S.S. (Admin) -->
+  <div class="dialog-overlay" id="new-eess-dialog">
+    <div class="dialog-box dialog-lg">
+      <div class="dialog-header">
+        <div>🏥 Crear Nuevo Establecimiento y Usuario</div>
+        <button class="dialog-close">&times;</button>
+      </div>
+      <form id="new-eess-form" onsubmit="App.createNewEess(); return false;">
+        <div class="form-grid">
+          <div class="form-group"><label>Código RENIPRESS *</label><input type="text" id="eess-renipress" placeholder="Ej: 00002650" required></div>
+          <div class="form-group"><label>Distrito *</label><input type="text" id="eess-distrito" value="SAN SEBASTIAN" required></div>
+          <div class="form-group col-span-2"><label>Nombre del Establecimiento *</label><input type="text" id="eess-nombre" placeholder="Ej: C.S. SAN JERONIMO" required></div>
+          <div class="form-group"><label>Usuario de Acceso *</label><input type="text" id="eess-usuario" placeholder="Ej: sanjeronimo" required></div>
+          <div class="form-group"><label>Contraseña Inicial * (mín. 6)</label><input type="text" id="eess-password" placeholder="Ej: sj2026" minlength="6" required></div>
+          <div class="form-group"><label>Clave para Borrar Atenciones</label><input type="text" id="eess-clave-borrado" value="s123" required></div>
+        </div>
+        <div class="info-callout">
+          ℹ️ Si ya desplegaste la Edge Function <code>admin-create-eess</code>, el usuario se crea automáticamente. Si no, el sistema guarda el establecimiento y te muestra los 2 pasos rápidos para crear su usuario.
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline dialog-cancel-btn">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-new-eess">✅ Crear Establecimiento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tutorial Interactivo por Módulo -->
+  <div class="dialog-overlay" id="tutorial-dialog">
+    <div class="dialog-box dialog-lg">
+      <div class="dialog-header">
+        <div>❓ <span id="tutorial-title">Tutorial del Módulo</span></div>
+        <button class="dialog-close">&times;</button>
+      </div>
+      <div id="tutorial-body" class="tutorial-body"></div>
+      <div class="dialog-actions">
+        <button class="btn btn-primary" onclick="document.getElementById('tutorial-dialog').classList.remove('active')">¡Entendido!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Búsqueda Rápida Ctrl+K -->
+  <div class="dialog-overlay" id="quick-search-dialog">
+    <div class="dialog-box">
+      <div class="dialog-header">
+        <div>🔍 Búsqueda Rápida de Niño</div>
+        <button class="dialog-close">&times;</button>
+      </div>
+      <input type="text" id="quick-search-input" placeholder="Escribe DNI, Nombres o HC..." style="width:100%; margin-bottom:12px;">
+      <div id="quick-search-results" class="quick-search-results"></div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/config.js"></script>
+  <script src="js/svgs.js"></script>
+  <script src="js/tutorials.js"></script>
   <script src="js/utils.js"></script>
-  <script src="js/api.js"></script>
+  <script src="js/catalog.js"></script>
+  <script src="js/supabase_api.js"></script>
   <script src="js/excel_export.js"></script>
   <script src="js/app.js"></script>
-
 </body>
 </html>

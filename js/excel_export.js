@@ -1171,5 +1171,37 @@ const ExcelExporter = {
     ws['!cols'] = cols.map(c => ({ wch: c.wch }));
     ws['!rows'] = [{ hpt: 28 }, { hpt: 22 }, { hpt: 22 }, { hpt: 32 }];
     return ws;
+  },
+
+  // Exportar Hoja de Ruta (Agenda de llamadas / visitas domiciliarias)
+  exportAgendaExcel(alerts, eessNombre = 'CRED') {
+    if (!alerts || alerts.length === 0) {
+      Utils.showAlert('Sin Alertas', 'No hay alertas filtradas para exportar.', 'info');
+      return;
+    }
+    const headers = ['N°', 'HC', 'DNI/CNV', 'Niño', 'Edad', 'Comunidad', 'Celular Madre', 'Mes/Control', 'Actividad Pendiente', 'Fecha Programada', 'Estado'];
+    const rows = alerts.map((a, idx) => [
+      idx + 1,
+      a.paciente.hc || '',
+      a.paciente.id || '',
+      a.paciente.nombres || '',
+      Utils.calculateExactAge(a.paciente.fecha_nacimiento).text,
+      a.paciente.comunidad || '',
+      a.paciente.celular_madre || '',
+      a.act.mes || '',
+      a.act.name || '',
+      a.fechaSug || '',
+      a.diffDays < 0 ? `Vencido hace ${Math.abs(a.diffDays)} d` : (a.diffDays === 0 ? 'HOY' : `En ${a.diffDays} d`)
+    ]);
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    ws['!cols'] = [
+      { wch: 5 }, { wch: 11 }, { wch: 12 }, { wch: 30 }, { wch: 13 },
+      { wch: 16 }, { wch: 14 }, { wch: 16 }, { wch: 28 }, { wch: 15 }, { wch: 18 }
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'HOJA_DE_RUTA');
+    const slug = String(eessNombre).replace(/[^A-Z0-9]+/gi, '_').slice(0, 20);
+    XLSX.writeFile(wb, `HOJA_RUTA_${slug}_${new Date().toISOString().split('T')[0]}.xlsx`);
+    Utils.showToast('Hoja de ruta descargada', 'success');
   }
 };

@@ -1,2251 +1,1534 @@
 /**
- * LÓGICA PRINCIPAL DE LA APLICACIÓN (SPA ROUTING, EVENTOS, TIMELINE Y FORMULARIOS)
+ * CRED MULTI-RED — CONTROLADOR PRINCIPAL (SPA + SUPABASE + UI/UX MODERNA)
  */
-
-document.addEventListener('DOMContentLoaded', () => {
-  App.init();
-});
-
-// Arrays compartidos para controles desde 1 AÑO (idénticos para Término y Prematuro)
-const shared1Anio = [
-  { name: 'PAIS 1', type: 'date', mes: 'CRED 1 AÑO', desc: 'Registro PAIS 1' },
-  { name: 'dias 1', type: 'auto', mes: 'CRED 1 AÑO', desc: 'Registro dias 1' },
-  { name: 'CRED  1', type: 'date', mes: 'CRED 1 AÑO', desc: 'Fecha CRED  1' },
-  { name: '1ra  Sesion estimulacion temprana', type: 'date', mes: 'CRED 1 AÑO', desc: 'Registro 1ra  Sesion estimulacion temprana' },
-  { name: 'TAM. VIF', type: 'date', mes: 'CRED 1 AÑO', desc: 'Registro TAM. VIF' },
-  { name: 'EX OJOS', type: 'date', mes: 'CRED 1 AÑO', desc: 'Registro EX OJOS' },
-  { name: 'EV. ODONTOLOGICA', type: 'date', mes: 'CRED 1 AÑO', desc: 'Registro EV. ODONTOLOGICA' },
-  { name: 'TEST GRAHAM', type: 'date', mes: 'CRED 1 AÑO', desc: 'Registro TEST GRAHAM' },
-  { name: 'SPR  1°', type: 'date', mes: 'CRED 1 AÑO', desc: 'Fecha SPR  1°' },
-  { name: 'NEUMO  3°', type: 'date', mes: 'CRED 1 AÑO', desc: 'Fecha NEUMO  3°' },
-  { name: 'VARICELA', type: 'date', mes: 'CRED 1 AÑO', desc: 'Registro VARICELA' },
-  { name: 'INFLUENZA PEDIATRICA', type: 'date', mes: 'CRED 1 AÑO', desc: 'Registro INFLUENZA PEDIATRICA' },
-  { name: 'Vitamina VA1  200.000 UI', type: 'date', mes: 'CRED 1 AÑO', desc: 'Registro Vitamina VA1  200.000 UI' },
-  { name: 'DOSAJE  HB  Dx', type: 'date', mes: 'CRED 1 AÑO', desc: 'Registro DOSAJE  HB  Dx' },
-  { name: 'TA  suplementacion', type: 'date', mes: 'CRED 1 AÑO', desc: 'Registro TA  suplementacion' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)        4', type: 'date', mes: 'CRED 1 AÑO', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)        4' },
-  { name: 'DX ANEMIA SI O NO', type: 'select', mes: 'CRED 1 AÑO', desc: 'Registro DX ANEMIA SI O NO', options: ["NO", "SI", "OBSERVADO"] },
-  { name: 'dias  2', type: 'auto', mes: '1 AÑO   3 MESES', desc: 'Registro dias  2' },
-  { name: 'CRED 2°', type: 'date', mes: '1 AÑO   3 MESES', desc: 'Fecha CRED 2°' },
-  { name: '2da  Sesion estimulacion temprana', type: 'date', mes: '1 AÑO   3 MESES', desc: 'Registro 2da  Sesion estimulacion temprana' },
-  { name: 'AMA', type: 'date', mes: '1 AÑO   3 MESES', desc: 'Registro AMA' },
-  { name: 'HEPATITIS  A', type: 'date', mes: '1 AÑO   3 MESES', desc: 'Registro HEPATITIS  A' },
-  { name: 'DOSAJE  HB  Dx', type: 'date', mes: '1 AÑO   3 MESES', desc: 'Registro DOSAJE  HB  Dx' },
-  { name: 'HIERRO SF 1', type: 'date', mes: '1 AÑO   3 MESES', desc: 'Registro HIERRO SF 1' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)        1', type: 'date', mes: '1 AÑO   3 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)        1' },
-  { name: 'DESPUES DE 7 DIAS DEL SF       V.D. 1', type: 'date', mes: '1 AÑO   3 MESES', desc: 'Visita Domiciliaria 1 (Después de 7 días del SF)' },
-  { name: 'dias 3', type: 'auto', mes: '1 AÑO  4 MESES', desc: 'Registro dias 3' },
-  { name: 'HIERRO SF 2', type: 'date', mes: '1 AÑO  4 MESES', desc: 'Registro HIERRO SF 2' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)         2', type: 'date', mes: '1 AÑO  4 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)         2' },
-  { name: 'DESPUES DE 7 DIAS DEL REAJUSTE  SF      V.D. 2', type: 'date', mes: '1 AÑO  4 MESES', desc: 'Visita Domiciliaria / Teleorientación 2 (Después de 7 días del reajuste SF)' },
-  { name: 'dias 4', type: 'auto', mes: '1 AÑO  5 MESES', desc: 'Registro dias 4' },
-  { name: 'HIERRO SF 3', type: 'date', mes: '1 AÑO  5 MESES', desc: 'Registro HIERRO SF 3' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)           3', type: 'date', mes: '1 AÑO  5 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)           3' },
-  { name: 'DESPUES DE 7 DIAS DEL REAJUSTE  SF       V,D.3', type: 'date', mes: '1 AÑO  5 MESES', desc: 'Visita Domiciliaria / Teleorientación 3 (Después de 7 días del reajuste SF)' },
-  { name: 'dias       5', type: 'auto', mes: '1AÑO 6 MESES', desc: 'Registro dias       5' },
-  { name: 'CRED 3°', type: 'date', mes: '1AÑO 6 MESES', desc: 'Fecha CRED 3°' },
-  { name: '3ra  Sesion estimulacion temprana', type: 'date', mes: '1AÑO 6 MESES', desc: 'Registro 3ra  Sesion estimulacion temprana' },
-  { name: 'TAM. VIF', type: 'date', mes: '1AÑO 6 MESES', desc: 'Registro TAM. VIF' },
-  { name: 'EX OJOS', type: 'date', mes: '1AÑO 6 MESES', desc: 'Registro EX OJOS' },
-  { name: 'EV. ODONTOLOGICA', type: 'date', mes: '1AÑO 6 MESES', desc: 'Registro EV. ODONTOLOGICA' },
-  { name: 'SPR  2°', type: 'date', mes: '1AÑO 6 MESES', desc: 'Fecha SPR  2°' },
-  { name: 'IPV  1° REF', type: 'date', mes: '1AÑO 6 MESES', desc: 'Registro IPV  1° REF' },
-  { name: 'DPT  1° REF', type: 'date', mes: '1AÑO 6 MESES', desc: 'Registro DPT  1° REF' },
-  { name: 'Vitamina   VA2   200.000UI', type: 'date', mes: '1AÑO 6 MESES', desc: 'Registro Vitamina   VA2   200.000UI' },
-  { name: 'DOSAJE HB  c1', type: 'date', mes: '1AÑO 6 MESES', desc: 'Registro DOSAJE HB  c1' },
-  { name: 'HIERRO SF 4', type: 'date', mes: '1AÑO 6 MESES', desc: 'Registro HIERRO SF 4' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)             4', type: 'date', mes: '1AÑO 6 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)             4' },
-  { name: 'DX ANEMIA SI O NO', type: 'select', mes: '1AÑO 6 MESES', desc: 'Registro DX ANEMIA SI O NO', options: ["NO", "SI", "OBSERVADO"] },
-  { name: 'dias      6', type: 'auto', mes: '1 AÑO  7 MESES', desc: 'Registro dias      6' },
-  { name: 'HIERRO SF 5', type: 'date', mes: '1 AÑO  7 MESES', desc: 'Registro HIERRO SF 5' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)            5', type: 'date', mes: '1 AÑO  7 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)            5' },
-  { name: 'dias       7', type: 'auto', mes: '1AÑO  8 MESES', desc: 'Registro dias       7' },
-  { name: '4ta  Sesion estimulacion temprana', type: 'date', mes: '1AÑO  8 MESES', desc: 'Registro 4ta  Sesion estimulacion temprana' },
-  { name: 'HIERRO SF 6', type: 'date', mes: '1AÑO  8 MESES', desc: 'Registro HIERRO SF 6' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)              6', type: 'date', mes: '1AÑO  8 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)              6' },
-  { name: 'PAIS  TA', type: 'date', mes: '1 AÑO 9 MESES', desc: 'Registro PAIS  TA' },
-  { name: 'dias        8', type: 'auto', mes: '1 AÑO 9 MESES', desc: 'Registro dias        8' },
-  { name: 'CRED 4°', type: 'date', mes: '1 AÑO 9 MESES', desc: 'Fecha CRED 4°' },
-  { name: 'DOSAJE  HB  c2', type: 'date', mes: '1 AÑO 9 MESES', desc: 'Registro DOSAJE  HB  c2' },
-  { name: 'TA  suplementacion', type: 'date', mes: '1 AÑO 9 MESES', desc: 'Registro TA  suplementacion' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)            7', type: 'date', mes: '1 AÑO 9 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)            7' },
-  { name: 'DX ANEMIA SI O NO', type: 'select', mes: '1 AÑO 9 MESES', desc: 'Registro DX ANEMIA SI O NO', options: ["NO", "SI", "OBSERVADO"] }
-];
-
-const shared2Anios = [
-  { name: 'PAIS  1', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro PAIS  1' },
-  { name: 'dias   1', type: 'auto', mes: 'CRED  2 AÑOS', desc: 'Registro dias   1' },
-  { name: 'CRED  1', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Fecha CRED  1' },
-  { name: '1ra  Sesion estimulacion temprana', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro 1ra  Sesion estimulacion temprana' },
-  { name: 'INFLUENZA PEDIATRICA', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro INFLUENZA PEDIATRICA' },
-  { name: 'ANTIPARASITARIO  1 FCO', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro ANTIPARASITARIO  1 FCO' },
-  { name: 'TEST DE GRAHAM', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro TEST DE GRAHAM' },
-  { name: 'EX. PARASITOSIS', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro EX. PARASITOSIS' },
-  { name: 'TAM. VIF', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro TAM. VIF' },
-  { name: 'EX OJOS', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro EX OJOS' },
-  { name: 'EV. ODONTOLOGICA', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro EV. ODONTOLOGICA' },
-  { name: 'Vitamina  VA1 200.000UI', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro Vitamina  VA1 200.000UI' },
-  { name: 'DOSAJE HB       Dx', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro DOSAJE HB       Dx' },
-  { name: 'HIERRO SF  1', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro HIERRO SF  1' },
-  { name: 'DX ANEMIA SI O NO', type: 'select', mes: 'CRED  2 AÑOS', desc: 'Registro DX ANEMIA SI O NO', options: ["NO", "SI", "OBSERVADO"] },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)          1', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)          1' },
-  { name: 'DESPUES DE 7 DIAS DEL SF       V.D. 1', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Visita Domiciliaria / Teleorientación 1 (Después de 7 días del SF)' },
-  { name: 'dias           2', type: 'auto', mes: '2 AÑOS  1 MES', desc: 'Registro dias           2' },
-  { name: 'HIERRO SF  2', type: 'date', mes: '2 AÑOS  1 MES', desc: 'Registro HIERRO SF  2' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)          2', type: 'date', mes: '2 AÑOS  1 MES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)          2' },
-  { name: 'dias            3', type: 'auto', mes: '2 AÑOS 2 MESES', desc: 'Registro dias            3' },
-  { name: 'HIERRO SF  3', type: 'date', mes: '2 AÑOS 2 MESES', desc: 'Registro HIERRO SF  3' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)          3', type: 'date', mes: '2 AÑOS 2 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)          3' },
-  { name: 'DESPUES DE 7 DIAS DEL REAJUSTE  SF           V.D. 2', type: 'date', mes: '2 AÑOS 2 MESES', desc: 'Visita Domiciliaria / Teleorientación 2 (Después de 7 días del reajuste SF)' },
-  { name: 'dias       4', type: 'auto', mes: '2 AÑOS  3 MESES', desc: 'Registro dias       4' },
-  { name: 'HIERRO SF4', type: 'date', mes: '2 AÑOS  3 MESES', desc: 'Registro HIERRO SF4' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)         4', type: 'date', mes: '2 AÑOS  3 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)         4' },
-  { name: 'dias              5', type: 'auto', mes: '2 AÑOS  4 MESES', desc: 'Registro dias              5' },
-  { name: 'HIERRO SF5', type: 'date', mes: '2 AÑOS  4 MESES', desc: 'Registro HIERRO SF5' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)          5', type: 'date', mes: '2 AÑOS  4 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)          5' },
-  { name: 'dias               6', type: 'auto', mes: '2 AÑOS  5 MESES', desc: 'Registro dias               6' },
-  { name: 'HIERRO SF6', type: 'date', mes: '2 AÑOS  5 MESES', desc: 'Registro HIERRO SF6' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)          6', type: 'date', mes: '2 AÑOS  5 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)          6' },
-  { name: 'PAIS  TA', type: 'date', mes: '2 AÑOS 6 MESES', desc: 'Registro PAIS  TA' },
-  { name: 'dias                7', type: 'auto', mes: '2 AÑOS 6 MESES', desc: 'Registro dias                7' },
-  { name: 'CRED  2', type: 'date', mes: '2 AÑOS 6 MESES', desc: 'Fecha CRED  2' },
-  { name: '2da  Sesion estimulacion temprana  2', type: 'date', mes: '2 AÑOS 6 MESES', desc: 'Registro 2da  Sesion estimulacion temprana  2' },
-  { name: 'ANTIPARASITARIO  2 FCO', type: 'date', mes: '2 AÑOS 6 MESES', desc: 'Registro ANTIPARASITARIO  2 FCO' },
-  { name: 'TAM. VIF      2', type: 'date', mes: '2 AÑOS 6 MESES', desc: 'Registro TAM. VIF      2' },
-  { name: 'EX OJOS', type: 'date', mes: '2 AÑOS 6 MESES', desc: 'Registro EX OJOS' },
-  { name: 'EV. ODONTOLOGICA', type: 'date', mes: '2 AÑOS 6 MESES', desc: 'Registro EV. ODONTOLOGICA' },
-  { name: 'Vitamina  VA2             200.000UI', type: 'date', mes: '2 AÑOS 6 MESES', desc: 'Registro Vitamina  VA2             200.000UI' },
-  { name: 'DOSAJE  HB      c1', type: 'date', mes: '2 AÑOS 6 MESES', desc: 'Registro DOSAJE  HB      c1' },
-  { name: 'TA suplementacion', type: 'date', mes: '2 AÑOS 6 MESES', desc: 'Registro TA suplementacion' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)          7', type: 'date', mes: '2 AÑOS 6 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)          7' },
-  { name: 'DX ANEMIA SI O NO', type: 'select', mes: '2 AÑOS 6 MESES', desc: 'Registro DX ANEMIA SI O NO', options: ["NO", "SI", "OBSERVADO"] }
-];
-
-const shared3Anios = [
-  { name: 'PAIS  1', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Registro PAIS  1' },
-  { name: 'dias                                 1', type: 'auto', mes: 'CRED 3 AÑOS', desc: 'Registro dias                                 1' },
-  { name: 'CRED 1', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Fecha CRED 1' },
-  { name: 'Sesion estimulacion temprana', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Registro Sesion estimulacion temprana' },
-  { name: 'INFLUENZA adulto', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Registro INFLUENZA adulto' },
-  { name: 'ANTIPARASITARIO   1 FCO', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Registro ANTIPARASITARIO   1 FCO' },
-  { name: 'TEST DE GRAHAM', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Registro TEST DE GRAHAM' },
-  { name: 'EX. PARASITOSIS', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Registro EX. PARASITOSIS' },
-  { name: 'TAM. VIF', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Registro TAM. VIF' },
-  { name: 'EX OJOS', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Registro EX OJOS' },
-  { name: 'EV. ODONTOLOGICA', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Registro EV. ODONTOLOGICA' },
-  { name: 'Vitamina  VA1      200.000UI', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Registro Vitamina  VA1      200.000UI' },
-  { name: 'DOSAJE  HB Dx', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Registro DOSAJE  HB Dx' },
-  { name: 'HIERRO  SF1', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Registro HIERRO  SF1' },
-  { name: 'DX ANEMIA SI O NO', type: 'select', mes: 'CRED 3 AÑOS', desc: 'Registro DX ANEMIA SI O NO', options: ["NO", "SI", "OBSERVADO"] },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)              1', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)              1' },
-  { name: 'DESPUES DE 7 DIAS DEL SF               V.D. 1', type: 'date', mes: 'CRED 3 AÑOS', desc: 'Visita Domiciliaria / Teleorientación 1 (Después de 7 días del SF)' },
-  { name: 'dias                                 2', type: 'auto', mes: '3 AÑOS 1 MES', desc: 'Registro dias                                 2' },
-  { name: 'HIERRO  SF2', type: 'date', mes: '3 AÑOS 1 MES', desc: 'Registro HIERRO  SF2' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)               2', type: 'date', mes: '3 AÑOS 1 MES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)               2' },
-  { name: 'DESPUES DE 7 DIAS DEL REAJUSTE   SF 2  V.D. 2', type: 'date', mes: '3 AÑOS 1 MES', desc: 'Visita Domiciliaria / Teleorientación 2 (Después de 7 días del reajuste SF)' },
-  { name: 'dias                3', type: 'auto', mes: '3 AÑOS 2 MESES', desc: 'Registro dias                3' },
-  { name: 'HIERRO  SF3', type: 'date', mes: '3 AÑOS 2 MESES', desc: 'Registro HIERRO  SF3' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)                3', type: 'date', mes: '3 AÑOS 2 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)                3' },
-  { name: 'DESPUES DE 7 DIAS DEL REAJUSTE   SF    V.D. 3', type: 'date', mes: '3 AÑOS 2 MESES', desc: 'Visita Domiciliaria / Teleorientación 3 (Después de 7 días del reajuste SF)' },
-  { name: 'dias              4', type: 'auto', mes: '3 AÑOS 3 MESES', desc: 'Registro dias              4' },
-  { name: 'DOSAJE  HB  c1', type: 'date', mes: '3 AÑOS 3 MESES', desc: 'Registro DOSAJE  HB  c1' },
-  { name: 'TA suplementacion', type: 'date', mes: '3 AÑOS 3 MESES', desc: 'Registro TA suplementacion' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)                 4', type: 'date', mes: '3 AÑOS 3 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)                 4' },
-  { name: 'PAIS TA', type: 'date', mes: '3 AÑOS 6 MESES', desc: 'Registro PAIS TA' },
-  { name: 'dias               5', type: 'auto', mes: '3 AÑOS 6 MESES', desc: 'Registro dias               5' },
-  { name: 'CRED 2', type: 'date', mes: '3 AÑOS 6 MESES', desc: 'Fecha CRED 2' },
-  { name: 'ANTIPARASITARIO  2 FCO', type: 'date', mes: '3 AÑOS 6 MESES', desc: 'Registro ANTIPARASITARIO  2 FCO' },
-  { name: 'Vitamina  VA2', type: 'date', mes: '3 AÑOS 6 MESES', desc: 'Registro Vitamina  VA2' },
-  { name: 'TAM. VIF', type: 'date', mes: '3 AÑOS 6 MESES', desc: 'Registro TAM. VIF' },
-  { name: 'EX OJOS       2', type: 'date', mes: '3 AÑOS 6 MESES', desc: 'Registro EX OJOS       2' },
-  { name: 'EV. ODONTOLOGICA', type: 'date', mes: '3 AÑOS 6 MESES', desc: 'Registro EV. ODONTOLOGICA' }
-];
-
-const shared4Anios = [
-  { name: 'PAIS  1', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Registro PAIS  1' },
-  { name: 'dias                                 1', type: 'auto', mes: 'CRED 4 AÑOS', desc: 'Registro dias                                 1' },
-  { name: 'CRED 1', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Fecha CRED 1' },
-  { name: 'Sesion estimulacion temprana', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Registro Sesion estimulacion temprana' },
-  { name: 'INFLUENZA adulto', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Registro INFLUENZA adulto' },
-  { name: 'ANTIPARASITARIO   1 FCO', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Registro ANTIPARASITARIO   1 FCO' },
-  { name: 'TEST DE GRAHAM', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Registro TEST DE GRAHAM' },
-  { name: 'EX. PARASITOSIS', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Registro EX. PARASITOSIS' },
-  { name: 'TAM. VIF', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Registro TAM. VIF' },
-  { name: 'EX  OJOS', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Registro EX  OJOS' },
-  { name: 'EV. ODONTOLOGICA', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Registro EV. ODONTOLOGICA' },
-  { name: 'Vitamina  VA1      200.000UI', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Registro Vitamina  VA1      200.000UI' },
-  { name: 'DOSAJE  HB Dx', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Registro DOSAJE  HB Dx' },
-  { name: 'HIERRO  SF1', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Registro HIERRO  SF1' },
-  { name: 'DX ANEMIA SI O NO', type: 'select', mes: 'CRED 4 AÑOS', desc: 'Registro DX ANEMIA SI O NO', options: ["NO", "SI", "OBSERVADO"] },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)              1', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)              1' },
-  { name: 'DESPUES DE 7 DIAS DEL SF               V.D. 1', type: 'date', mes: 'CRED 4 AÑOS', desc: 'Visita Domiciliaria / Teleorientación 1 (Después de 7 días del SF)' },
-  { name: 'dias                                 2', type: 'auto', mes: '4 AÑOS 1 MES', desc: 'Registro dias                                 2' },
-  { name: 'HIERRO  SF2', type: 'date', mes: '4 AÑOS 1 MES', desc: 'Registro HIERRO  SF2' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)               2', type: 'date', mes: '4 AÑOS 1 MES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)               2' },
-  { name: 'DESPUES DE 7 DIAS DEL REAJUSTE   SF 2 V.D. 2', type: 'date', mes: '4 AÑOS 1 MES', desc: 'Visita Domiciliaria / Teleorientación 2 (Después de 7 días del reajuste SF)' },
-  { name: 'dias                3', type: 'auto', mes: '4 AÑOS 2 MESES', desc: 'Registro dias                3' },
-  { name: 'HIERRO  SF3', type: 'date', mes: '4 AÑOS 2 MESES', desc: 'Registro HIERRO  SF3' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)                3', type: 'date', mes: '4 AÑOS 2 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)                3' },
-  { name: 'DESPUES DE 7 DIAS DEL REAJUSTE   SF    V.D. 3', type: 'date', mes: '4 AÑOS 2 MESES', desc: 'Visita Domiciliaria / Teleorientación 3 (Después de 7 días del reajuste SF)' },
-  { name: 'dias              4', type: 'auto', mes: '4 AÑOS 3 MESES', desc: 'Registro dias              4' },
-  { name: 'DOSAJE  HB  c1', type: 'date', mes: '4 AÑOS 3 MESES', desc: 'Registro DOSAJE  HB  c1' },
-  { name: 'TA suplementacion', type: 'date', mes: '4 AÑOS 3 MESES', desc: 'Registro TA suplementacion' },
-  { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)                 4', type: 'date', mes: '4 AÑOS 3 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)                 4' },
-  { name: 'PAIS TA', type: 'date', mes: '4 AÑOS 6 MESES', desc: 'Registro PAIS TA' },
-  { name: 'dias               5', type: 'auto', mes: '4 AÑOS 6 MESES', desc: 'Registro dias               5' },
-  { name: 'CRED 2', type: 'date', mes: '4 AÑOS 6 MESES', desc: 'Fecha CRED 2' },
-  { name: 'ANTIPARASITARIO   2 FCO', type: 'date', mes: '4 AÑOS 6 MESES', desc: 'Registro ANTIPARASITARIO   2 FCO' },
-  { name: 'Vitamina  VA2       200.000UI', type: 'date', mes: '4 AÑOS 6 MESES', desc: 'Registro Vitamina  VA2       200.000UI' },
-  { name: 'TAM. VIF', type: 'date', mes: '4 AÑOS 6 MESES', desc: 'Registro TAM. VIF' },
-  { name: 'EX OJOS', type: 'date', mes: '4 AÑOS 6 MESES', desc: 'Registro EX OJOS' },
-  { name: 'EV. ODONTOLOGICA', type: 'date', mes: '4 AÑOS 6 MESES', desc: 'Registro EV. ODONTOLOGICA' }
-];
+document.addEventListener('DOMContentLoaded', () => App.init());
 
 const App = {
-  currentView: 'dashboard',
+  // Estado en memoria (sincronizado con Supabase en tiempo real)
+  pacientes: [],
+  segCred: [],
+  segAnemia: [],
+  currentRoute: 'dashboard',
+  adminEessFilter: 'all',
   selectedPaciente: null,
+  selectedPacienteCred: [],
+  selectedPacienteAnemia: [],
   activeTimelineTab: 'RN',
-  
-  // Catálogo de controles CRED Niños a Término
-  credTerminoActividades: {
-    'RN': [
-      { name: 'NACIMIENTO', type: 'text', mes: 'LUGAR', desc: 'Registro NACIMIENTO' },
-      { name: 'BCG', type: 'date', mes: 'VACUNA', desc: 'Fecha BCG' },
-      { name: 'HVB', type: 'date', mes: 'VACUNA', desc: 'Fecha HVB' },
-      { name: 'dias', type: 'auto', mes: 'VACUNA', desc: 'Registro dias' },
-      { name: 'PAIS 1', type: 'date', mes: 'CONTROL RN', desc: 'Registro PAIS 1' },
-      { name: '1° CRED', type: 'date', mes: 'CONTROL RN', desc: 'Fecha 1° CRED' },
-      { name: 'dias', type: 'auto', mes: 'CONTROL RN', desc: 'Registro dias' },
-      { name: 'TAM. VIF.', type: 'date', mes: 'CONTROL RN', desc: 'Registro TAM. VIF.' },
-      { name: 'EX. OJOS', type: 'date', mes: 'CONTROL RN', desc: 'Registro EX. OJOS' },
-      { name: '2° CRED', type: 'date', mes: 'CONTROL RN', desc: 'Fecha 2° CRED' },
-      { name: 'dias 2', type: 'auto', mes: 'CONTROL RN', desc: 'Registro dias 2' },
-      { name: 'PAIS TA', type: 'date', mes: 'CONTROL RN', desc: 'Registro PAIS TA' },
-      { name: '3° CRED', type: 'date', mes: 'CONTROL RN', desc: 'Fecha 3° CRED' },
-      { name: 'dias 3', type: 'auto', mes: 'CONTROL RN', desc: 'Registro dias 3' },
-      { name: 'TAMIZAJE NEONATAL', type: 'date', mes: 'TAMIZAJES EN EL RECIEN NACIDO', desc: 'Registro TAMIZAJE NEONATAL' },
-      { name: 'dias 5', type: 'auto', mes: 'TAMIZAJES EN EL RECIEN NACIDO', desc: 'Registro dias 5' },
-      { name: 'LUGAR', type: 'text', mes: 'TAMIZAJES EN EL RECIEN NACIDO', desc: 'Registro LUGAR' },
-      { name: 'TAMIZAJE HIPOACUSIA', type: 'select', mes: 'TAMIZAJES EN EL RECIEN NACIDO', desc: 'Registro TAMIZAJE HIPOACUSIA', options: ["NO", "SI", "OBSERVADO"] },
-      { name: 'TAMIZAJE CATARATA', type: 'select', mes: 'TAMIZAJES EN EL RECIEN NACIDO', desc: 'Registro TAMIZAJE CATARATA', options: ["NO", "SI", "OBSERVADO"] },
-      { name: 'TAMIZAJE CARDIACO', type: 'select', mes: 'TAMIZAJES EN EL RECIEN NACIDO', desc: 'Registro TAMIZAJE CARDIACO', options: ["NO", "SI", "OBSERVADO"] },
-      { name: 'DE 2-7 DIAS  RN', type: 'date', mes: 'VISITA DOMICIL.', desc: 'Visita Domiciliaria RN (2 a 7 días)' },
-      { name: 'ATENCION EN OTRO EESS', type: 'date', mes: 'OBSERVACION', desc: 'Registro ATENCION EN OTRO EESS' }
-    ],
-    '1-11 MESES': [
-      { name: 'PAIS  1', type: 'date', mes: '1 MES', desc: 'Registro PAIS  1' },
-      { name: 'dias', type: 'auto', mes: '1 MES', desc: 'Registro dias' },
-      { name: 'CRED 1°', type: 'date', mes: '1 MES', desc: 'Fecha CRED 1°' },
-      { name: '1ra  Sesion estimulacion temprana', type: 'date', mes: '1 MES', desc: 'Registro 1ra  Sesion estimulacion temprana' },
-      { name: 'TAM. VIF', type: 'date', mes: '1 MES', desc: 'Registro TAM. VIF' },
-      { name: 'EV. ODONTOLOGICA', type: 'date', mes: '1 MES', desc: 'Registro EV. ODONTOLOGICA' },
-      { name: 'CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  1', type: 'date', mes: '1 MES', desc: 'Registro CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  1' },
-      { name: 'dias  2', type: 'auto', mes: '2 MESES', desc: 'Registro dias  2' },
-      { name: 'CRED  2°', type: 'date', mes: '2 MESES', desc: 'Fecha CRED  2°' },
-      { name: '2da  Sesion estimulacion temprana', type: 'date', mes: '2 MESES', desc: 'Registro 2da  Sesion estimulacion temprana' },
-      { name: 'PENTA  1°', type: 'date', mes: '2 MESES', desc: 'Fecha PENTA  1°' },
-      { name: 'IPV  1°', type: 'date', mes: '2 MESES', desc: 'Registro IPV  1°' },
-      { name: 'NEUMO 1°', type: 'date', mes: '2 MESES', desc: 'Fecha NEUMO 1°' },
-      { name: 'ROTA  1°', type: 'date', mes: '2 MESES', desc: 'Fecha ROTA  1°' },
-      { name: 'CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  2', type: 'date', mes: '2 MESES', desc: 'Registro CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  2' },
-      { name: 'dias  3', type: 'auto', mes: '3 MESES', desc: 'Registro dias  3' },
-      { name: 'CRED 3°', type: 'date', mes: '3 MESES', desc: 'Fecha CRED 3°' },
-      { name: 'EX. OJOS', type: 'date', mes: '3 MESES', desc: 'Registro EX. OJOS' },
-      { name: 'CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  3', type: 'date', mes: '3 MESES', desc: 'Registro CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  3' },
-      { name: 'dias  4', type: 'auto', mes: '4 MESES', desc: 'Registro dias  4' },
-      { name: 'CRED 4°', type: 'date', mes: '4 MESES', desc: 'Fecha CRED 4°' },
-      { name: '3ra  Sesion estimulacion temprana', type: 'date', mes: '4 MESES', desc: 'Registro 3ra  Sesion estimulacion temprana' },
-      { name: 'PENTA  2°', type: 'date', mes: '4 MESES', desc: 'Fecha PENTA  2°' },
-      { name: 'IPV  2°', type: 'date', mes: '4 MESES', desc: 'Registro IPV  2°' },
-      { name: 'NEUMO 2°', type: 'date', mes: '4 MESES', desc: 'Fecha NEUMO 2°' },
-      { name: 'ROTA  2°', type: 'date', mes: '4 MESES', desc: 'Fecha ROTA  2°' },
-      { name: 'HIERRO  SF 1', type: 'date', mes: '4 MESES', desc: 'Registro HIERRO  SF 1' },
-      { name: 'CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  4', type: 'date', mes: '4 MESES', desc: 'Registro CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  4' },
-      { name: 'DESPUES DE 7 DIAS DEL  SF  V.D. 1', type: 'date', mes: '4 MESES', desc: 'Visita Domiciliaria 1 (Después de 7 días del SF)' },
-      { name: 'dias  5', type: 'auto', mes: '5 MESES', desc: 'Registro dias  5' },
-      { name: 'REAJUSTE DE DOSIS  PO', type: 'date', mes: '5 MESES', desc: 'Registro REAJUSTE DE DOSIS  PO' },
-      { name: 'CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  5', type: 'date', mes: '5 MESES', desc: 'Registro CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  5' },
-      { name: 'DESPUES DE 7 DIAS DEL REAJUSTE    SF   V.D. 2', type: 'date', mes: '5 MESES', desc: 'Visita Domiciliaria / Teleorientación 2 (Después de 7 días del reajuste SF)' },
-      { name: 'dias  6', type: 'auto', mes: '6 MESES', desc: 'Registro dias  6' },
-      { name: 'CRED 5°', type: 'date', mes: '6 MESES', desc: 'Fecha CRED 5°' },
-      { name: '4ta  Sesion estimulacion temprana', type: 'date', mes: '6 MESES', desc: 'Registro 4ta  Sesion estimulacion temprana' },
-      { name: 'EV. ODONTOLOGICA', type: 'date', mes: '6 MESES', desc: 'Registro EV. ODONTOLOGICA' },
-      { name: 'PENTA  3°', type: 'date', mes: '6 MESES', desc: 'Fecha PENTA  3°' },
-      { name: 'IPV  3°', type: 'date', mes: '6 MESES', desc: 'Registro IPV  3°' },
-      { name: 'INFLUENZA PEDIATRICA 1°', type: 'date', mes: '6 MESES', desc: 'Registro INFLUENZA PEDIATRICA 1°' },
-      { name: 'Vitamina VA 1 100.000 UI', type: 'date', mes: '6 MESES', desc: 'Registro Vitamina VA 1 100.000 UI' },
-      { name: 'DOSAJE  HB  Dx', type: 'date', mes: '6 MESES', desc: 'Registro DOSAJE  HB  Dx' },
-      { name: 'TA suplementacion', type: 'date', mes: '6 MESES', desc: 'Registro TA suplementacion' },
-      { name: 'HIERRO  SF 12', type: 'date', mes: '6 MESES', desc: 'Registro HIERRO  SF 12' },
-      { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)  1', type: 'date', mes: '6 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)  1' },
-      { name: 'DX ANEMIA SI O NO', type: 'select', mes: '6 MESES', desc: 'Registro DX ANEMIA SI O NO', options: ["NO", "SI", "OBSERVADO"] },
-      { name: 'DESPUES DE 7 DIAS DEL SF   V.D. 1', type: 'date', mes: '6 MESES', desc: 'Visita Domiciliaria 1 (Después de 7 días del SF)' },
-      { name: 'dias  7', type: 'auto', mes: '7 MESES', desc: 'Registro dias  7' },
-      { name: 'CRED 6°', type: 'date', mes: '7 MESES', desc: 'Fecha CRED 6°' },
-      { name: '5ta  Sesion estimulacion temprana', type: 'date', mes: '7 MESES', desc: 'Registro 5ta  Sesion estimulacion temprana' },
-      { name: 'INFLUENZA PEDIATRICA  2°', type: 'date', mes: '7 MESES', desc: 'Registro INFLUENZA PEDIATRICA  2°' },
-      { name: 'TAM. VIF', type: 'date', mes: '7 MESES', desc: 'Registro TAM. VIF' },
-      { name: 'REAJUSTE DE DOSIS  SF1', type: 'date', mes: '7 MESES', desc: 'Registro REAJUSTE DE DOSIS  SF1' },
-      { name: 'DESPUES DE 7 DIAS DEL REAJUSTE   SF   V.D.2', type: 'date', mes: '7 MESES', desc: 'Visita Domiciliaria / Teleorientación 2 (Después de 7 días del reajuste SF)' },
-      { name: 'dias  8', type: 'auto', mes: '8 MESES', desc: 'Registro dias  8' },
-      { name: 'HIERRO  SF 2', type: 'date', mes: '8 MESES', desc: 'Registro HIERRO  SF 2' },
-      { name: 'EX. OJOS', type: 'date', mes: '8 MESES', desc: 'Registro EX. OJOS' },
-      { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)    2', type: 'date', mes: '8 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)    2' },
-      { name: 'DESPUES DE 7 DIAS DEL SF    V.D.3', type: 'date', mes: '8 MESES', desc: 'Visita Domiciliaria / Teleorientación 3 (Después de 7 días del SF)' },
-      { name: 'dias  9', type: 'auto', mes: '9 MESES', desc: 'Registro dias  9' },
-      { name: 'CRED 7°', type: 'date', mes: '9 MESES', desc: 'Fecha CRED 7°' },
-      { name: '6ta  Sesion estimulacion temprana2', type: 'date', mes: '9 MESES', desc: 'Registro 6ta  Sesion estimulacion temprana2' },
-      { name: 'DOSAJE HB c1 a los 90 dias del CRED de 6 meses', type: 'date', mes: '9 MESES', desc: 'Fecha DOSAJE HB c1 a los 90 dias del CRED de 6 meses' },
-      { name: 'REAJUSTE DE DOSIS SF2', type: 'date', mes: '9 MESES', desc: 'Registro REAJUSTE DE DOSIS SF2' },
-      { name: 'DX ANEMIA SI O NO', type: 'select', mes: '9 MESES', desc: 'Registro DX ANEMIA SI O NO', options: ["NO", "SI", "OBSERVADO"] },
-      { name: 'dias  10', type: 'auto', mes: '10 MESES', desc: 'Registro dias  10' },
-      { name: 'HIERRO  SF 3', type: 'date', mes: '10 MESES', desc: 'Registro HIERRO  SF 3' },
-      { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)      3', type: 'date', mes: '10 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)      3' },
-      { name: 'dias  11', type: 'auto', mes: '11 MESES', desc: 'Registro dias  11' },
-      { name: 'REAJUSTE DE DOSIS SF3', type: 'date', mes: '11 MESES', desc: 'Registro REAJUSTE DE DOSIS SF3' }
-    ],
-    '1 AÑO': shared1Anio,
-    '2 AÑOS': shared2Anios,
-    '3 AÑOS': shared3Anios,
-    '4 AÑOS': shared4Anios
-  },
-
-  // Catálogo de controles CRED Niños Prematuros / BPN
-  credPrematurosActividades: {
-    'RN': [
-      { name: 'NACIMIENTO', type: 'text', mes: 'LUGAR', desc: 'Registro NACIMIENTO' },
-      { name: 'BCG', type: 'date', mes: 'VACUNA', desc: 'Fecha BCG' },
-      { name: 'HVB', type: 'date', mes: 'VACUNA', desc: 'Fecha HVB' },
-      { name: 'dias', type: 'auto', mes: 'VACUNA', desc: 'Registro dias' },
-      { name: 'PAIS 1', type: 'date', mes: 'CONTROL RN', desc: 'Registro PAIS 1' },
-      { name: '1° CRED', type: 'date', mes: 'CONTROL RN', desc: 'Fecha 1° CRED' },
-      { name: 'dias', type: 'auto', mes: 'CONTROL RN', desc: 'Registro dias' },
-      { name: 'TAM. VIF.', type: 'date', mes: 'CONTROL RN', desc: 'Registro TAM. VIF.' },
-      { name: 'EX. OJOS', type: 'date', mes: 'CONTROL RN', desc: 'Registro EX. OJOS' },
-      { name: '2° CRED', type: 'date', mes: 'CONTROL RN', desc: 'Fecha 2° CRED' },
-      { name: 'dias 2', type: 'auto', mes: 'CONTROL RN', desc: 'Registro dias 2' },
-      { name: 'PAIS TA', type: 'date', mes: 'CONTROL RN', desc: 'Registro PAIS TA' },
-      { name: '3° CRED', type: 'date', mes: 'CONTROL RN', desc: 'Fecha 3° CRED' },
-      { name: 'dias 3', type: 'auto', mes: 'CONTROL RN', desc: 'Registro dias 3' },
-      { name: 'TAMIZAJE NEONATAL PRIMERA', type: 'date', mes: 'TAMIZAJES EN EL RECIEN NACIDO', desc: 'Registro TAMIZAJE NEONATAL PRIMERA' },
-      { name: 'SEGUNDA', type: 'date', mes: 'TAMIZAJES EN EL RECIEN NACIDO', desc: 'Registro SEGUNDA' },
-      { name: 'dias 5', type: 'auto', mes: 'TAMIZAJES EN EL RECIEN NACIDO', desc: 'Registro dias 5' },
-      { name: 'LUGAR', type: 'text', mes: 'TAMIZAJES EN EL RECIEN NACIDO', desc: 'Registro LUGAR' },
-      { name: 'TAMIZAJE HIPOACUSIA', type: 'select', mes: 'TAMIZAJES EN EL RECIEN NACIDO', desc: 'Registro TAMIZAJE HIPOACUSIA', options: ["NO", "SI", "OBSERVADO"] },
-      { name: 'TAMIZAJE CATARATA', type: 'select', mes: 'TAMIZAJES EN EL RECIEN NACIDO', desc: 'Registro TAMIZAJE CATARATA', options: ["NO", "SI", "OBSERVADO"] },
-      { name: 'TAMIZAJE CARDIACO', type: 'select', mes: 'TAMIZAJES EN EL RECIEN NACIDO', desc: 'Registro TAMIZAJE CARDIACO', options: ["NO", "SI", "OBSERVADO"] },
-      { name: 'DE 2-7 DIAS  RN', type: 'date', mes: 'VISITA DOMICIL.', desc: 'Visita Domiciliaria RN (2 a 7 días)' },
-      { name: 'ATENCION EN OTRO EESS', type: 'date', mes: 'OBSERVACION', desc: 'Registro ATENCION EN OTRO EESS' }
-    ],
-    '1-11 MESES': [
-      { name: 'PAIS  1', type: 'date', mes: '1 MES', desc: 'Registro PAIS  1' },
-      { name: 'dias', type: 'auto', mes: '1 MES', desc: 'Registro dias' },
-      { name: 'CRED 1°', type: 'date', mes: '1 MES', desc: 'Fecha CRED 1°' },
-      { name: '1ra  Sesion estimulacion temprana', type: 'date', mes: '1 MES', desc: 'Registro 1ra  Sesion estimulacion temprana' },
-      { name: 'TAM. VIF', type: 'date', mes: '1 MES', desc: 'Registro TAM. VIF' },
-      { name: 'EV. ODONTOLOGICA', type: 'date', mes: '1 MES', desc: 'Registro EV. ODONTOLOGICA' },
-      { name: 'DOSAJE HB  a los 30 dias  de vida', type: 'date', mes: '1 MES', desc: 'Registro DOSAJE HB  a los 30 dias  de vida' },
-      { name: 'HIERRO   PO1', type: 'date', mes: '1 MES', desc: 'Registro HIERRO   PO1' },
-      { name: 'CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  1', type: 'date', mes: '1 MES', desc: 'Registro CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  1' },
-      { name: 'DESPUES DE 7 DIAS DEL SF  V.D.1', type: 'date', mes: '1 MES', desc: 'Visita Domiciliaria 1 (Después de 7 días del SF)' },
-      { name: 'dias  2', type: 'auto', mes: '2 MESES', desc: 'Registro dias  2' },
-      { name: 'CRED  2°', type: 'date', mes: '2 MESES', desc: 'Fecha CRED  2°' },
-      { name: '2da  Sesion estimulacion temprana', type: 'date', mes: '2 MESES', desc: 'Registro 2da  Sesion estimulacion temprana' },
-      { name: 'PENTA  1°', type: 'date', mes: '2 MESES', desc: 'Fecha PENTA  1°' },
-      { name: 'IPV  1°', type: 'date', mes: '2 MESES', desc: 'Registro IPV  1°' },
-      { name: 'NEUMO 1°', type: 'date', mes: '2 MESES', desc: 'Fecha NEUMO 1°' },
-      { name: 'ROTA  1°', type: 'date', mes: '2 MESES', desc: 'Fecha ROTA  1°' },
-      { name: 'REAJUSTE DE DOSIS PO', type: 'date', mes: '2 MESES', desc: 'Registro REAJUSTE DE DOSIS PO' },
-      { name: 'CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  2', type: 'date', mes: '2 MESES', desc: 'Registro CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  2' },
-      { name: 'DESPUES DE 7 DIAS DEL REAJUSTE  SF   V.D.2', type: 'date', mes: '2 MESES', desc: 'Visita Domiciliaria / Teleorientación 2 (Después de 7 días del reajuste SF)' },
-      { name: 'dias  3', type: 'auto', mes: '3 MESES', desc: 'Registro dias  3' },
-      { name: 'CRED 3°', type: 'date', mes: '3 MESES', desc: 'Fecha CRED 3°' },
-      { name: 'REAJUSTE DE DOSIS PO', type: 'date', mes: '3 MESES', desc: 'Registro REAJUSTE DE DOSIS PO' },
-      { name: 'CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  3', type: 'date', mes: '3 MESES', desc: 'Registro CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  3' },
-      { name: 'dias  4', type: 'auto', mes: '4 MESES', desc: 'Registro dias  4' },
-      { name: 'CRED 4°', type: 'date', mes: '4 MESES', desc: 'Fecha CRED 4°' },
-      { name: '3ra  Sesion estimulacion temprana', type: 'date', mes: '4 MESES', desc: 'Registro 3ra  Sesion estimulacion temprana' },
-      { name: 'PENTA  2°', type: 'date', mes: '4 MESES', desc: 'Fecha PENTA  2°' },
-      { name: 'IPV  2°', type: 'date', mes: '4 MESES', desc: 'Registro IPV  2°' },
-      { name: 'NEUMO 2°', type: 'date', mes: '4 MESES', desc: 'Fecha NEUMO 2°' },
-      { name: 'ROTA  2°', type: 'date', mes: '4 MESES', desc: 'Fecha ROTA  2°' },
-      { name: 'DOSAJE  HB a los 90 dias despues de CRED  de 1 mes', type: 'date', mes: '4 MESES', desc: 'Fecha DOSAJE  HB a los 90 dias despues de CRED  de 1 mes' },
-      { name: 'HIERRO  PO 2', type: 'date', mes: '4 MESES', desc: 'Registro HIERRO  PO 2' },
-      { name: 'CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  4', type: 'date', mes: '4 MESES', desc: 'Registro CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  4' },
-      { name: 'DESPUES DE 7 DIAS DEL  SF  V.D. 1', type: 'date', mes: '4 MESES', desc: 'Visita Domiciliaria / Teleorientación 3 (Después de 7 días del SF)' },
-      { name: 'dias  5', type: 'auto', mes: '5 MESES', desc: 'Registro dias  5' },
-      { name: 'REAJUSTE DE DOSIS  PO', type: 'date', mes: '5 MESES', desc: 'Registro REAJUSTE DE DOSIS  PO' },
-      { name: 'CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  5', type: 'date', mes: '5 MESES', desc: 'Registro CONSEJERIA  LACTANCIA MATERNA EXCLUSIVA  5' },
-      { name: 'dias  6', type: 'auto', mes: '6 MESES', desc: 'Registro dias  6' },
-      { name: 'CRED 5°', type: 'date', mes: '6 MESES', desc: 'Fecha CRED 5°' },
-      { name: '4ta  Sesion estimulacion temprana', type: 'date', mes: '6 MESES', desc: 'Registro 4ta  Sesion estimulacion temprana' },
-      { name: 'EV. ODONTOLOGICA', type: 'date', mes: '6 MESES', desc: 'Registro EV. ODONTOLOGICA' },
-      { name: 'PENTA  3°', type: 'date', mes: '6 MESES', desc: 'Fecha PENTA  3°' },
-      { name: 'IPV  3°', type: 'date', mes: '6 MESES', desc: 'Registro IPV  3°' },
-      { name: 'INFLUENZA PEDIATRICA 1°', type: 'date', mes: '6 MESES', desc: 'Registro INFLUENZA PEDIATRICA 1°' },
-      { name: 'Vitamina VA 1 100.000 UI', type: 'date', mes: '6 MESES', desc: 'Registro Vitamina VA 1 100.000 UI' },
-      { name: 'DOSAJE  HB  Dx', type: 'date', mes: '6 MESES', desc: 'Registro DOSAJE  HB  Dx' },
-      { name: 'TA suplementacion', type: 'date', mes: '6 MESES', desc: 'Registro TA suplementacion' },
-      { name: 'HIERRO  SF 1', type: 'date', mes: '6 MESES', desc: 'Registro HIERRO  SF 1' },
-      { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)  1', type: 'date', mes: '6 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)  1' },
-      { name: 'DX ANEMIA SI O NO', type: 'select', mes: '6 MESES', desc: 'Registro DX ANEMIA SI O NO', options: ["NO", "SI", "OBSERVADO"] },
-      { name: 'DESPUES DE 7 DIAS DEL SF   V.D. 1', type: 'date', mes: '6 MESES', desc: 'Visita Domiciliaria 1 (Después de 7 días del SF)' },
-      { name: 'dias  7', type: 'auto', mes: '7 MESES', desc: 'Registro dias  7' },
-      { name: 'CRED 6°', type: 'date', mes: '7 MESES', desc: 'Fecha CRED 6°' },
-      { name: '5ta  Sesion estimulacion temprana', type: 'date', mes: '7 MESES', desc: 'Registro 5ta  Sesion estimulacion temprana' },
-      { name: 'INFLUENZA PEDIATRICA  2°', type: 'date', mes: '7 MESES', desc: 'Registro INFLUENZA PEDIATRICA  2°' },
-      { name: 'TAM. VIF', type: 'date', mes: '7 MESES', desc: 'Registro TAM. VIF' },
-      { name: 'REAJUSTE DE DOSIS  SF1', type: 'date', mes: '7 MESES', desc: 'Registro REAJUSTE DE DOSIS  SF1' },
-      { name: 'DESPUES DE 7 DIAS DEL REAJUSTE   SF   V.D.2', type: 'date', mes: '7 MESES', desc: 'Visita Domiciliaria / Teleorientación 2 (Después de 7 días del reajuste SF)' },
-      { name: 'dias  8', type: 'auto', mes: '8 MESES', desc: 'Registro dias  8' },
-      { name: 'HIERRO  SF 2', type: 'date', mes: '8 MESES', desc: 'Registro HIERRO  SF 2' },
-      { name: 'EX. OJOS', type: 'date', mes: '8 MESES', desc: 'Registro EX. OJOS' },
-      { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)    2', type: 'date', mes: '8 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)    2' },
-      { name: 'DESPUES DE 7 DIAS DEL SF    V.D.3', type: 'date', mes: '8 MESES', desc: 'Visita Domiciliaria / Teleorientación 3 (Después de 7 días del SF)' },
-      { name: 'dias  9', type: 'auto', mes: '9 MESES', desc: 'Registro dias  9' },
-      { name: 'CRED 7°', type: 'date', mes: '9 MESES', desc: 'Fecha CRED 7°' },
-      { name: '6ta  Sesion estimulacion temprana2', type: 'date', mes: '9 MESES', desc: 'Registro 6ta  Sesion estimulacion temprana2' },
-      { name: 'DOSAJE HB c1 a los 90 dias del CRED de 6 meses', type: 'date', mes: '9 MESES', desc: 'Fecha DOSAJE HB c1 a los 90 dias del CRED de 6 meses' },
-      { name: 'REAJUSTE DE DOSIS SF2', type: 'date', mes: '9 MESES', desc: 'Registro REAJUSTE DE DOSIS SF2' },
-      { name: 'DX ANEMIA SI O NO', type: 'select', mes: '9 MESES', desc: 'Registro DX ANEMIA SI O NO', options: ["NO", "SI", "OBSERVADO"] },
-      { name: 'dias  10', type: 'auto', mes: '10 MESES', desc: 'Registro dias  10' },
-      { name: 'HIERRO  SF 3', type: 'date', mes: '10 MESES', desc: 'Registro HIERRO  SF 3' },
-      { name: 'CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)      3', type: 'date', mes: '10 MESES', desc: 'Registro CONSEJERIA / ORIENTACION NUTRICIONAL (RIESGO NUTRICIONAL / SUPLEMENTACION / TRATAMIENTO CON HIERRO)      3' },
-      { name: 'dias  11', type: 'auto', mes: '11 MESES', desc: 'Registro dias  11' },
-      { name: 'REAJUSTE DE DOSIS SF3', type: 'date', mes: '11 MESES', desc: 'Registro REAJUSTE DE DOSIS SF3' }
-    ],
-    '1 AÑO': shared1Anio,
-    '2 AÑOS': shared2Anios,
-    '3 AÑOS': shared3Anios,
-    '4 AÑOS': shared4Anios
-  },
-
+  activeAnemiaFase: 'TRATAMIENTO DE ANEMIA',
+  openAnemiaCiclos: new Set(),
   pacientesPage: 1,
   pacientesPageSize: 25,
+  currentAlerts: [],
+  wizardStep: 1,
+  charts: {},
 
-  // Inicialización de la App
-  init() {
+  // ==================== INICIALIZACIÓN ====================
+  async init() {
     window.App = this;
-    Api.initLocalDb();
-    this.setupRouter();
-    this.setupEvents();
-    this.Dashboard.init();
-    this.checkOnlineStatus();
-    this.updateSyncBadge();
-    
-    // Si no tiene la API configurada, sugerir configurarla en los ajustes
-    if (!Api.hasConfiguredApi()) {
-      Utils.showAlert("Configuración Requerida", "Por favor, configure la URL de su API de Google Sheets en la sección de 'Ajustes' para permitir la sincronización en la nube.", "warning");
-      window.location.hash = "#ajustes";
-    } else {
-      // Sincronización automática no bloqueante al ingresar a la página
-      this.syncData(true);
-    }
-  },
+    this.mountSvgs();
+    this.bindStaticEvents();
 
-  updateSyncBadge() {
-    const badge = document.getElementById('sync-pending-badge');
-    if (!badge) return;
-    const count = Api.getPendingSyncCount();
-    if (count > 0) {
-      badge.innerText = count;
-      badge.style.display = 'inline-block';
-    } else {
-      badge.style.display = 'none';
-    }
-  },
-
-  // Manejar el ruteo SPA
-  setupRouter() {
-    const handleRoute = () => {
-      const hash = window.location.hash || '#dashboard';
-      const viewId = hash.substring(1).split('?')[0];
-      
-      // Ocultar todas las secciones
-      document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
-      
-      // Mostrar la sección correspondiente
-      const targetEl = document.getElementById(viewId);
-      if (targetEl) {
-        targetEl.classList.add('active');
-        this.currentView = viewId;
-      }
-      
-      // Actualizar menú activo
-      document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
-      const activeMenuItem = document.querySelector(`.menu-item a[href="${hash.split('?')[0]}"]`);
-      if (activeMenuItem) {
-        activeMenuItem.parentElement.classList.add('active');
-      }
-
-      if (viewId === 'dashboard') {
-        if (this.Dashboard) {
-          this.Dashboard.populateCommunities();
-        }
-        this.updateDashboardStats();
-        this.renderPacientesList(document.getElementById('global-search')?.value || '');
-      } else if (viewId === 'agenda') {
-        this.initAgendaView();
-      } else if (viewId === 'seguimiento-cred') {
-        this.initSeguimientoCredView();
-      } else if (viewId === 'seguimiento-anemia') {
-        this.initSeguimientoAnemiaView();
-      } else if (viewId === 'reportes') {
-        this.initReportesView();
-      } else if (viewId === 'ajustes') {
-        document.getElementById('api-url-input').value = Api.getApiUrl();
-      }
-    };
-
-    window.addEventListener('hashchange', handleRoute);
-    handleRoute(); // Ejecutar en carga inicial
-  },
-
-  // Configurar listeners de eventos de UI
-  setupEvents() {
-    // Sincronizar en la barra lateral
-    document.getElementById('sync-sidebar-btn').addEventListener('click', () => this.syncData());
-
-    // Buscador global en el dashboard
-    document.getElementById('global-search').addEventListener('input', (e) => {
-      this.pacientesPage = 1;
-      this.renderPacientesList(e.target.value);
-    });
-
-    // Filtros del Dashboard en tiempo real
-    const filterTipo = document.getElementById('filter-tipo');
-    const filterSexo = document.getElementById('filter-sexo');
-    const filterComunidad = document.getElementById('filter-comunidad');
-    const filterEtapa = document.getElementById('filter-etapa');
-    
-    const triggerDashboardUpdate = () => {
-      this.pacientesPage = 1;
-      this.Dashboard.update();
-      this.renderPacientesList(document.getElementById('global-search')?.value || '');
-    };
-
-    if (filterTipo) filterTipo.addEventListener('change', triggerDashboardUpdate);
-    if (filterSexo) filterSexo.addEventListener('change', triggerDashboardUpdate);
-    if (filterComunidad) filterComunidad.addEventListener('change', triggerDashboardUpdate);
-    if (filterEtapa) filterEtapa.addEventListener('change', () => {
-      this.pacientesPage = 1;
-      this.renderPacientesList(document.getElementById('global-search')?.value || '');
-    });
-
-    const clearFiltersBtn = document.getElementById('clear-filters-btn');
-    if (clearFiltersBtn) {
-      clearFiltersBtn.addEventListener('click', () => {
-        if (filterTipo) filterTipo.value = 'all';
-        if (filterSexo) filterSexo.value = 'all';
-        if (filterComunidad) filterComunidad.value = 'all';
-        if (filterEtapa) filterEtapa.value = 'all';
-        this.pacientesPage = 1;
-        this.Dashboard.update();
-        this.renderPacientesList(document.getElementById('global-search')?.value || '');
-      });
-    }
-
-    // Filtros de Agenda
-    const agendaSearch = document.getElementById('agenda-search');
-    const agendaRange = document.getElementById('agenda-filter-range');
-    if (agendaSearch) agendaSearch.addEventListener('input', () => this.renderAgendaList());
-    if (agendaRange) agendaRange.addEventListener('change', () => this.renderAgendaList());
-
-    // Guardar URL de API en Ajustes
-    document.getElementById('save-api-btn').addEventListener('click', () => {
-      const url = document.getElementById('api-url-input').value.trim();
-      Api.setApiUrl(url);
-      Utils.showToast("URL de API guardada exitosamente.", "success");
-      window.location.hash = "#dashboard";
-      this.syncData();
-    });
-
-    // Probar conexión a la API desde Ajustes
-    const testApiBtn = document.getElementById('test-api-btn');
-    if (testApiBtn) {
-      testApiBtn.addEventListener('click', async () => {
-        const resultContainer = document.getElementById('connection-test-result');
-        const inputUrl = document.getElementById('api-url-input').value.trim();
-        if (inputUrl) {
-          Api.setApiUrl(inputUrl);
-        }
-
-        testApiBtn.disabled = true;
-        testApiBtn.innerText = '⏳ Probando...';
-        if (resultContainer) {
-          resultContainer.style.display = 'block';
-          resultContainer.innerHTML = '<div style="padding: 12px; background: #e0f2fe; color: #0369a1; border-radius: 8px; font-size: 13px;">🔄 Contactando con la API de Google Apps Script...</div>';
-        }
-
-        const res = await Api.testConnection();
-        testApiBtn.disabled = false;
-        testApiBtn.innerText = '🔍 Probar Conexión';
-
-        if (resultContainer) {
-          if (res.success) {
-            resultContainer.innerHTML = `
-              <div style="padding: 14px; background: #dcfce7; color: #166534; border: 1px solid #86efac; border-radius: 8px; font-size: 14px; line-height: 1.5;">
-                <strong>✅ ¡Conexión Exitosa!</strong><br>
-                La Web App respondió correctamente a la prueba. Tu sistema está listo para sincronizar en esta computadora.
-              </div>
-            `;
-          } else {
-            resultContainer.innerHTML = `
-              <div style="padding: 14px; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; border-radius: 8px; font-size: 13px; line-height: 1.5;">
-                <strong>❌ No se pudo conectar a la API:</strong><br>
-                <span>${res.error}</span>
-                <div style="margin-top: 8px; font-size: 12px; color: #7f1d1d;">
-                  <strong>Puntos a revisar:</strong><br>
-                  1. En Apps Script, verifica que la implementación esté en <em>Quién tiene acceso: <strong>Cualquiera</strong></em>.<br>
-                  2. Si actualizaste el código en Apps Script, crea una <em>Nueva implementación</em>.<br>
-                  3. Verifica que la PC tenga acceso a internet sin bloqueos de firewall.
-                </div>
-              </div>
-            `;
-          }
-        }
-      });
-    }
-
-    // WIZARD REGISTRO PACIENTE
-    let currentStep = 1;
-    const showStep = (step) => {
-      document.querySelectorAll('.wizard-panel').forEach(p => p.classList.remove('active'));
-      document.getElementById(`step-panel-${step}`).classList.add('active');
-      
-      document.querySelectorAll('.step-item').forEach((item, idx) => {
-        item.classList.remove('active', 'completed');
-        if (idx + 1 < step) item.classList.add('completed');
-        if (idx + 1 === step) item.classList.add('active');
-      });
-      
-      const percent = ((step - 1) / 2) * 100;
-      document.querySelector('.wizard-step-line').style.width = `${percent}%`;
-      
-      // Control de botones
-      document.getElementById('prev-step-btn').style.display = step === 1 ? 'none' : 'block';
-      document.getElementById('next-step-btn').innerText = step === 3 ? 'Registrar Paciente' : 'Siguiente';
-      currentStep = step;
-    };
-
-    document.getElementById('next-step-btn').addEventListener('click', () => {
-      if (currentStep < 3) {
-        // Validaciones sencillas antes de pasar de paso
-        if (currentStep === 1) {
-          const hc = document.getElementById('reg-hc').value.trim();
-          const nombres = document.getElementById('reg-nombres').value.trim();
-          const fechaNac = document.getElementById('reg-fecha-nac').value.trim();
-          
-          if (!hc || !nombres || !fechaNac) {
-            Utils.showAlert("Campos Obligatorios", "Por favor completa los campos obligatorios:\nHistoria Clínica, Nombres y Fecha de Nacimiento.", "error");
-            return;
-          }
-        }
-        showStep(currentStep + 1);
-      } else {
-        // Guardar paciente final
-        this.saveNewPacienteFromForm();
-        showStep(1); // Reset
-      }
-    });
-
-    document.getElementById('prev-step-btn').addEventListener('click', () => {
-      if (currentStep > 1) {
-        showStep(currentStep - 1);
-      }
-    });
-
-    // Cerrar diálogos
-    document.querySelectorAll('.dialog-close, .dialog-cancel-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.dialog-overlay').forEach(d => d.classList.remove('active'));
-      });
-    });
-
-    // Guardar control en el Modal CRED
-    document.getElementById('save-control-btn').addEventListener('click', () => {
-      this.saveControlCredFromModal();
-    });
-
-    // Guardar control en el Modal Anemia
-    document.getElementById('save-anemia-btn').addEventListener('click', () => {
-      this.saveControlAnemiaFromModal();
-    });
-
-    // Importación / Exportación manual
-    document.getElementById('export-excel-btn').addEventListener('click', () => {
-      this.exportToMinsaExcel();
-    });
-  },
-
-  // Sincronizar datos con progreso en tiempo real
-  async syncData(isAuto = false) {
-    const btn = document.getElementById('sync-sidebar-btn');
-    const statusText = document.getElementById('sync-time');
-    
-    btn.disabled = true;
-    btn.innerHTML = '🔄 Sincronizando...';
-    statusText.innerText = isAuto ? 'Sincronizando...' : 'Iniciando...';
-    
-    const onProgress = (msg) => {
-      btn.innerHTML = `🔄 ${msg}`;
-      statusText.innerText = msg;
-    };
-    
-    const res = await Api.sync(onProgress);
-    
-    btn.disabled = false;
-    btn.innerHTML = '<span>🔄</span> Sincronizar <span id="sync-pending-badge" class="sync-pending-badge" style="display: none;">0</span>';
-    this.updateSyncBadge();
-    
-    if (res.success) {
-      statusText.innerText = 'Sincronizado hoy';
-      this.updateDashboardStats();
-      this.renderPacientesList('');
-      
-      if (isAuto) {
-        Utils.showToast(`✅ Sincronizado: ${res.downloaded} pacientes y ${res.countCred || 0} controles cargados.`, "success");
-      } else {
-        Utils.showAlert("Sincronización Exitosa", `Total pacientes: ${res.downloaded}.\nControles CRED procesados: ${res.countCred || 0}.\nCambios locales subidos: ${res.uploaded}.`, "success");
-      }
-    } else {
-      statusText.innerText = 'Modo Local (Offline)';
-      if (isAuto) {
-        Utils.showToast("Modo Offline: trabajando con datos guardados en esta PC.", "info");
-      } else {
-        Utils.showAlert("Sincronización Fallida", `Error de sincronización: ${res.error || 'Servidor no disponible'}.\nTrabajando en modo Offline local.`, "warning");
-      }
-    }
-  },
-
-  // Actualizar estadísticas en el Dashboard
-  updateDashboardStats() {
-    this.Dashboard.update();
-  },
-
-  // Sub-namespace encargado de la visualización y filtrado de gráficos
-  Dashboard: {
-    charts: {
-      demografia: null,
-      anemia: null,
-      vacunas: null,
-      cred: null
-    },
-
-    init() {
-      this.populateCommunities();
-      this.initCharts();
-      this.update();
-    },
-
-    populateCommunities() {
-      const select = document.getElementById('filter-comunidad');
-      if (!select) return;
-
-      select.innerHTML = '<option value="all">Todas las Comunidades</option>';
-
-      const db = Api.getLocalDb();
-      const comunidades = [...new Set(db.pacientes
-        .map(p => (p.comunidad || '').trim().toUpperCase())
-        .filter(c => c !== '')
-      )].sort();
-
-      comunidades.forEach(com => {
-        const opt = document.createElement('option');
-        opt.value = com;
-        opt.innerText = com;
-        select.appendChild(opt);
-      });
-    },
-
-    initCharts() {
-      // 1. Distribución por Programa y Sexo
-      const ctxDem = document.getElementById('chart-demografia')?.getContext('2d');
-      if (ctxDem) {
-        if (this.charts.demografia) this.charts.demografia.destroy();
-        this.charts.demografia = new Chart(ctxDem, {
-          type: 'bar',
-          data: {
-            labels: ['Niños a Término', 'BPN / Prematuros'],
-            datasets: [
-              {
-                label: 'Masculino (M)',
-                data: [0, 0],
-                backgroundColor: 'rgba(43, 122, 140, 0.75)',
-                borderColor: '#2b7a8c',
-                borderWidth: 1.5,
-                borderRadius: 4
-              },
-              {
-                label: 'Femenino (F)',
-                data: [0, 0],
-                backgroundColor: 'rgba(255, 118, 117, 0.75)',
-                borderColor: '#ff7675',
-                borderWidth: 1.5,
-                borderRadius: 4
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { position: 'top' }
-            },
-            scales: {
-              y: {
-                beginAtZero: true,
-                ticks: { stepSize: 1 }
-              }
-            }
-          }
-        });
-      }
-
-      // 2. Prevalencia de Anemia
-      const ctxAne = document.getElementById('chart-anemia')?.getContext('2d');
-      if (ctxAne) {
-        if (this.charts.anemia) this.charts.anemia.destroy();
-        this.charts.anemia = new Chart(ctxAne, {
-          type: 'doughnut',
-          data: {
-            labels: ['Sin Anemia (NO)', 'Con Anemia (SI)', 'Observado'],
-            datasets: [{
-              data: [0, 0, 0],
-              backgroundColor: [
-                'rgba(26, 188, 156, 0.75)',
-                'rgba(231, 76, 60, 0.75)',
-                'rgba(243, 156, 18, 0.75)'
-              ],
-              borderColor: [
-                '#1abc9c',
-                '#e74c3c',
-                '#f39c12'
-              ],
-              borderWidth: 1.5
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { position: 'bottom' },
-              tooltip: {
-                callbacks: {
-                  label: function(context) {
-                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                    const val = context.raw;
-                    const pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
-                    return `${context.label}: ${val} (${pct}%)`;
-                  }
-                }
-              }
-            },
-            cutout: '65%'
-          }
-        });
-      }
-
-      // 3. Cobertura de Vacunación
-      const ctxVac = document.getElementById('chart-vacunas')?.getContext('2d');
-      if (ctxVac) {
-        if (this.charts.vacunas) this.charts.vacunas.destroy();
-        this.charts.vacunas = new Chart(ctxVac, {
-          type: 'bar',
-          data: {
-            labels: ['BCG', 'HVB', 'Rota 1°', 'Rota 2°', 'Penta 1°', 'Penta 2°', 'Penta 3°', 'Varicela'],
-            datasets: [{
-              label: 'Cobertura %',
-              data: [0, 0, 0, 0, 0, 0, 0, 0],
-              backgroundColor: 'rgba(30, 88, 101, 0.75)',
-              borderColor: '#1e5865',
-              borderWidth: 1.5,
-              borderRadius: 4
-            }]
-          },
-          options: {
-            indexAxis: 'y',
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                callbacks: {
-                  label: function(context) {
-                    return `Cobertura: ${context.raw.toFixed(1)}%`;
-                  }
-                }
-              }
-            },
-            scales: {
-              x: {
-                beginAtZero: true,
-                max: 100,
-                ticks: {
-                  callback: function(value) { return value + "%"; }
-                }
-              }
-            }
-          }
-        });
-      }
-
-      // 4. Avance de Controles CRED
-      const ctxCred = document.getElementById('chart-cred')?.getContext('2d');
-      if (ctxCred) {
-        if (this.charts.cred) this.charts.cred.destroy();
-        this.charts.cred = new Chart(ctxCred, {
-          type: 'bar',
-          data: {
-            labels: ['RN', '1-11 m', '1 Año', '2 Años', '3 Años', '4 Años'],
-            datasets: [{
-              label: 'Avance %',
-              data: [0, 0, 0, 0, 0, 0],
-              backgroundColor: 'rgba(26, 188, 156, 0.75)',
-              borderColor: '#1abc9c',
-              borderWidth: 1.5,
-              borderRadius: 4
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                callbacks: {
-                  label: function(context) {
-                    return `Avance: ${context.raw.toFixed(1)}%`;
-                  }
-                }
-              }
-            },
-            scales: {
-              y: {
-                beginAtZero: true,
-                max: 100,
-                ticks: {
-                  callback: function(value) { return value + "%"; }
-                }
-              }
-            }
-          }
-        });
-      }
-    },
-
-    update() {
-      const db = Api.getLocalDb();
-      const filterTipo = document.getElementById('filter-tipo')?.value || 'all';
-      const filterSexo = document.getElementById('filter-sexo')?.value || 'all';
-      const filterComunidad = document.getElementById('filter-comunidad')?.value || 'all';
-
-      // Filtrar pacientes
-      const filteredPacientes = db.pacientes.filter(p => {
-        if (filterTipo !== 'all' && p.tipo_seguimiento !== filterTipo) return false;
-        if (filterSexo !== 'all' && p.sexo !== filterSexo) return false;
-        if (filterComunidad !== 'all' && (p.comunidad || '').trim().toUpperCase() !== filterComunidad) return false;
-        return true;
-      });
-
-      const filteredDnis = new Set(filteredPacientes.map(p => String(p.id)));
-
-      // Filtrar seguimientos
-      const filteredSeguimientosCred = db.seguimientoCred.filter(s => filteredDnis.has(String(s.dni_paciente)));
-      const filteredSeguimientosAnemia = db.seguimientoAnemia.filter(s => filteredDnis.has(String(s.dni_paciente)));
-
-      // Actualizar KPIs en la UI
-      const totalPacEl = document.getElementById('stat-total-pacientes');
-      if (totalPacEl) totalPacEl.innerText = filteredPacientes.length;
-
-      const termEl = document.getElementById('stat-termino');
-      if (termEl) termEl.innerText = filteredPacientes.filter(p => p.tipo_seguimiento === 'termino').length;
-
-      const bpnEl = document.getElementById('stat-bpn');
-      if (bpnEl) bpnEl.innerText = filteredPacientes.filter(p => p.tipo_seguimiento === 'bpn').length;
-
-      const pendEl = document.getElementById('stat-pendientes');
-      if (pendEl) pendEl.innerText = filteredSeguimientosCred.filter(s => !s.fecha_realizada && s.fecha_programada).length;
-
-      // 1. Actualizar Gráfico Demografía
-      const termM = filteredPacientes.filter(p => p.tipo_seguimiento === 'termino' && p.sexo === 'M').length;
-      const termF = filteredPacientes.filter(p => p.tipo_seguimiento === 'termino' && p.sexo === 'F').length;
-      const bpnM = filteredPacientes.filter(p => p.tipo_seguimiento === 'bpn' && p.sexo === 'M').length;
-      const bpnF = filteredPacientes.filter(p => p.tipo_seguimiento === 'bpn' && p.sexo === 'F').length;
-
-      if (this.charts.demografia) {
-        this.charts.demografia.data.datasets[0].data = [termM, bpnM];
-        this.charts.demografia.data.datasets[1].data = [termF, bpnF];
-        this.charts.demografia.update();
-      }
-
-      // 2. Actualizar Gráfico Anemia
-      let anemiaNo = 0;
-      let anemiaSi = 0;
-      let anemiaObs = 0;
-
-      filteredSeguimientosAnemia.forEach(s => {
-        if (s.actividad === 'DX ANEMIA DEFINITIVO' && s.valor) {
-          const val = String(s.valor).toUpperCase().trim();
-          if (val.includes('SI')) anemiaSi++;
-          else if (val.includes('NO')) anemiaNo++;
-          else if (val.includes('OBSERVADO')) anemiaObs++;
-        }
-      });
-
-      filteredSeguimientosCred.forEach(s => {
-        if (s.actividad.includes('DX ANEMIA') && s.valor) {
-          const val = String(s.valor).toUpperCase().trim();
-          if (val.includes('SI')) anemiaSi++;
-          else if (val.includes('NO')) anemiaNo++;
-          else if (val.includes('OBSERVADO')) anemiaObs++;
-        }
-      });
-
-      if (this.charts.anemia) {
-        this.charts.anemia.data.datasets[0].data = [anemiaNo, anemiaSi, anemiaObs];
-        this.charts.anemia.update();
-      }
-
-      // 3. Actualizar Gráfico Vacunas
-      const countVaccine = (actName) => {
-        const normalizedTarget = Utils.normalizeActName(actName);
-        let countRealized = 0;
-        let countEligible = 0;
-
-        filteredPacientes.forEach(p => {
-          countEligible++;
-          const hasVac = filteredSeguimientosCred.some(s => 
-            String(s.dni_paciente) === String(p.id) &&
-            Utils.normalizeActName(s.actividad).startsWith(normalizedTarget) &&
-            s.fecha_realizada
-          );
-          if (hasVac) countRealized++;
-        });
-
-        return countEligible > 0 ? (countRealized / countEligible) * 100 : 0;
-      };
-
-      const bcgPct = countVaccine('BCG');
-      const hvbPct = countVaccine('HVB');
-      const rota1Pct = countVaccine('ROTA 1');
-      const rota2Pct = countVaccine('ROTA 2');
-      const penta1Pct = countVaccine('PENTA 1');
-      const penta2Pct = countVaccine('PENTA 2');
-      const penta3Pct = countVaccine('PENTA 3');
-      const varicelaPct = countVaccine('VARICELA');
-
-      if (this.charts.vacunas) {
-        this.charts.vacunas.data.datasets[0].data = [
-          bcgPct, hvbPct, rota1Pct, rota2Pct, penta1Pct, penta2Pct, penta3Pct, varicelaPct
-        ];
-        this.charts.vacunas.update();
-      }
-
-      // 4. Actualizar Gráfico CRED
-      const getCredProgress = (mesGroup) => {
-        let totalScheduled = 0;
-        let totalRealized = 0;
-
-        filteredSeguimientosCred.forEach(s => {
-          if (Utils.normalizeMesControl(s.mes_control) === Utils.normalizeMesControl(mesGroup) && 
-              s.actividad.includes('CRED')) {
-            totalScheduled++;
-            if (s.fecha_realizada) {
-              totalRealized++;
-            }
-          }
-        });
-
-        return totalScheduled > 0 ? (totalRealized / totalScheduled) * 100 : 0;
-      };
-
-      const rnProgress = getCredProgress('RN');
-      const m11Progress = getCredProgress('1-11 MESES');
-      const y1Progress = getCredProgress('CRED 1 AÑO');
-      const y2Progress = getCredProgress('CRED  2 AÑOS');
-      const y3Progress = getCredProgress('CRED 3 AÑOS');
-      const y4Progress = getCredProgress('CRED 4 AÑOS');
-
-      if (this.charts.cred) {
-        this.charts.cred.data.datasets[0].data = [
-          rnProgress, m11Progress, y1Progress, y2Progress, y3Progress, y4Progress
-        ];
-        this.charts.cred.update();
-      }
-    }
-  },
-
-  // Renderizar la tabla de pacientes con filtros conectados y paginación
-  renderPacientesList(query) {
-    const tableBody = document.getElementById('pacientes-table-body');
-    const paginationEl = document.getElementById('pacientes-pagination');
-    if (!tableBody) return;
-    tableBody.innerHTML = '';
-
-    const db = Api.getLocalDb();
-    const filterTipo = document.getElementById('filter-tipo')?.value || 'all';
-    const filterSexo = document.getElementById('filter-sexo')?.value || 'all';
-    const filterComunidad = document.getElementById('filter-comunidad')?.value || 'all';
-    const filterEtapa = document.getElementById('filter-etapa')?.value || 'all';
-
-    let anemiaSiDnis = null;
-    if (filterEtapa === 'anemia_si') {
-      anemiaSiDnis = new Set();
-      db.seguimientoAnemia.forEach(s => {
-        if (s.actividad === 'DX ANEMIA DEFINITIVO' && String(s.valor || '').toUpperCase().includes('SI')) {
-          anemiaSiDnis.add(String(s.dni_paciente));
-        }
-      });
-      db.seguimientoCred.forEach(s => {
-        if (String(s.actividad || '').includes('DX ANEMIA') && String(s.valor || '').toUpperCase().includes('SI')) {
-          anemiaSiDnis.add(String(s.dni_paciente));
-        }
-      });
-    }
-
-    const pacientes = Api.getPacientes(query).filter(p => {
-      if (filterTipo !== 'all' && p.tipo_seguimiento !== filterTipo) return false;
-      if (filterSexo !== 'all' && p.sexo !== filterSexo) return false;
-      if (filterComunidad !== 'all' && (p.comunidad || '').trim().toUpperCase() !== filterComunidad) return false;
-      if (filterEtapa !== 'all') {
-        const ageInfo = Utils.calculateExactAge(p.fecha_nacimiento);
-        if (filterEtapa === 'rn' && ageInfo.totalDays > 29) return false;
-        if (filterEtapa === '1_11m' && (ageInfo.years > 0 || ageInfo.totalDays <= 29)) return false;
-        if (filterEtapa === '1_4a' && ageInfo.years < 1) return false;
-        if (filterEtapa === 'anemia_si' && !anemiaSiDnis.has(String(p.id))) return false;
-      }
-      return true;
-    });
-    
-    if (pacientes.length === 0) {
-      tableBody.innerHTML = `<tr><td colspan="8" class="text-center" style="color: var(--text-muted); padding: 30px;">Ningún niño encontrado con los filtros aplicados.</td></tr>`;
-      if (paginationEl) paginationEl.style.display = 'none';
+    if (!SupaApi.isConfigured()) {
+      document.getElementById('config-warning-banner').style.display = 'block';
+      this.showLogin();
       return;
     }
 
-    const total = pacientes.length;
-    const totalPages = Math.max(1, Math.ceil(total / this.pacientesPageSize));
-    if (this.pacientesPage > totalPages) this.pacientesPage = totalPages;
-    const startIdx = (this.pacientesPage - 1) * this.pacientesPageSize;
-    const endIdx = Math.min(startIdx + this.pacientesPageSize, total);
-    const pageItems = pacientes.slice(startIdx, endIdx);
-    
-    pageItems.forEach(p => {
-      const ageInfo = Utils.calculateExactAge(p.fecha_nacimiento);
-      const badgeClass = p.tipo_seguimiento === 'termino' ? 'badge-success' : 'badge-warning';
-      const badgeText = p.tipo_seguimiento === 'termino' ? 'A Término' : 'BPN/Prematuro';
-      
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td><strong>${p.hc}</strong></td>
-        <td>${p.id || 'S/DNI'}</td>
-        <td><strong>${p.nombres}</strong></td>
-        <td>${p.sexo}</td>
-        <td>${Utils.formatDateToShow(p.fecha_nacimiento)}</td>
-        <td>${ageInfo.text}</td>
-        <td><span class="badge ${badgeClass}">${badgeText}</span></td>
-        <td>
-          <div class="flex gap-2">
-            <button class="btn btn-outline" style="padding: 6px 12px; font-size: 13px;" onclick="App.openSeguimiento('${p.id}', 'cred')">📈 CRED</button>
-            <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 13px;" onclick="App.openSeguimiento('${p.id}', 'anemia')">🩸 Anemia</button>
-            <button class="btn btn-outline" style="padding: 6px 12px; font-size: 13px; color: var(--primary); border-color: var(--primary);" onclick="App.openEditPacienteModal('${p.id}')">✏️ Editar</button>
-          </div>
-        </td>
-      `;
-      tableBody.appendChild(tr);
-    });
-
-    if (paginationEl) {
-      if (total > this.pacientesPageSize) {
-        paginationEl.style.display = 'flex';
-        paginationEl.innerHTML = `
-          <span>Mostrando <strong>${startIdx + 1}-${endIdx}</strong> de <strong>${total}</strong> niños</span>
-          <div class="pagination-controls">
-            <button class="btn btn-outline btn-sm" ${this.pacientesPage <= 1 ? 'disabled' : ''} onclick="App.changePacientesPage(-1)">⬅️ Anterior</button>
-            <span>Página <strong>${this.pacientesPage}</strong> / ${totalPages}</span>
-            <button class="btn btn-outline btn-sm" ${this.pacientesPage >= totalPages ? 'disabled' : ''} onclick="App.changePacientesPage(1)">Siguiente ➡️</button>
-          </div>
-        `;
+    try {
+      const perfil = await SupaApi.restoreSession();
+      if (perfil) {
+        await this.enterApp();
       } else {
-        paginationEl.style.display = 'flex';
-        paginationEl.innerHTML = `<span>Mostrando <strong>${total}</strong> niño${total === 1 ? '' : 's'}</span>`;
+        this.showLogin();
+      }
+    } catch (err) {
+      console.error('Error restaurando sesión:', err);
+      this.showLogin();
+    }
+  },
+
+  mountSvgs() {
+    const put = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+    put('login-svg-slot', Svgs.loginHero());
+    put('dash-svg-slot', Svgs.dashboardHero());
+    put('reg-svg-slot', Svgs.babyBadge());
+    put('reportes-svg-slot', Svgs.reportBadge());
+    put('agenda-empty-svg', Svgs.allClear());
+  },
+
+  showLogin() {
+    document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('app-shell').style.display = 'none';
+  },
+
+  async enterApp() {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app-shell').style.display = 'flex';
+
+    const p = SupaApi.perfil;
+    const isAdmin = SupaApi.isAdmin();
+
+    // Identidad en sidebar y hero
+    document.getElementById('sidebar-user-name').innerText = p.nombre_mostrar || p.usuario;
+    document.getElementById('sidebar-avatar').innerText = String(p.nombre_mostrar || p.usuario).charAt(0).toUpperCase();
+    const roleBadge = document.getElementById('sidebar-role-badge');
+    roleBadge.innerText = isAdmin ? 'Administrador' : 'E.E.S.S.';
+    roleBadge.className = `role-badge ${isAdmin ? 'admin' : ''}`;
+    document.getElementById('sidebar-eess-name').innerText = isAdmin ? 'Todos los E.E.S.S.' : (SupaApi.eess?.nombre || '');
+    document.getElementById('dash-greeting-name').innerText = p.nombre_mostrar || p.usuario;
+    document.getElementById('dash-eess-eyebrow').innerText = isAdmin ? 'MICRORED — VISTA CONSOLIDADA' : (SupaApi.eess?.nombre || '');
+
+    // Mostrar controles exclusivos de Admin
+    document.querySelectorAll('.admin-only').forEach(el => el.style.display = isAdmin ? '' : 'none');
+    document.querySelectorAll('.admin-only-col').forEach(el => el.style.display = isAdmin ? '' : 'none');
+
+    this.populateEessSelectors();
+    await this.reloadData();
+    this.handleRoute();
+  },
+
+  populateEessSelectors() {
+    const filterSel = document.getElementById('admin-eess-filter');
+    if (filterSel) {
+      filterSel.innerHTML = '<option value="all">🏥 Todos los E.E.S.S.</option>' +
+        SupaApi.allEess.map(e => `<option value="${e.id}">${e.nombre}</option>`).join('');
+      filterSel.value = this.adminEessFilter;
+    }
+    const regSel = document.getElementById('reg-eess-select');
+    if (regSel) {
+      if (SupaApi.isAdmin()) {
+        regSel.innerHTML = SupaApi.allEess.map(e => `<option value="${e.id}">${e.nombre}</option>`).join('');
+        regSel.disabled = false;
+      } else {
+        regSel.innerHTML = `<option value="${SupaApi.eess?.id || ''}">${SupaApi.eess?.nombre || ''}</option>`;
+        regSel.disabled = true;
       }
     }
   },
 
-  changePacientesPage(delta) {
-    this.pacientesPage = Math.max(1, this.pacientesPage + delta);
-    this.renderPacientesList(document.getElementById('global-search')?.value || '');
+  async reloadData(showToast = false) {
+    try {
+      const filter = SupaApi.isAdmin() ? this.adminEessFilter : 'all';
+      const [pacientes, segCred, segAnemia] = await Promise.all([
+        SupaApi.fetchPacientes(filter),
+        SupaApi.fetchAllSeguimientoCred(filter),
+        SupaApi.fetchAllSeguimientoAnemia(filter)
+      ]);
+      this.pacientes = pacientes;
+      this.segCred = segCred;
+      this.segAnemia = segAnemia;
+
+      this.populateCommunities();
+      this.updateDashboard();
+      this.updateNavAlertCount();
+      if (showToast) Utils.showToast('Datos actualizados en tiempo real', 'success');
+    } catch (err) {
+      console.error(err);
+      Utils.showAlert('Error al cargar datos', err.message || 'Verifica tu conexión a Supabase.', 'error');
+    }
   },
 
-  // VISTA: AGENDA Y ALERTAS DE SEGUIMIENTO
-  initAgendaView() {
-    this.renderAgendaList();
-  },
-
-  renderAgendaList() {
-    const tbody = document.getElementById('agenda-table-body');
-    const summaryEl = document.getElementById('agenda-summary');
-    if (!tbody) return;
-    tbody.innerHTML = '';
-
-    const rangeFilter = document.getElementById('agenda-filter-range')?.value || 'vencidos_y_proximos';
-    const searchQuery = (document.getElementById('agenda-search')?.value || '').toLowerCase().trim();
-
-    const db = Api.getLocalDb();
-    const today = new Date();
-    today.setHours(12, 0, 0, 0);
-
-    // Indexar seguimientos por paciente para consulta O(1)
-    const segByDni = new Map();
-    db.seguimientoCred.forEach(s => {
-      const key = String(s.dni_paciente);
-      if (!segByDni.has(key)) segByDni.set(key, []);
-      segByDni.get(key).push(s);
+  // ==================== EVENTOS ESTÁTICOS ====================
+  bindStaticEvents() {
+    // Login
+    document.getElementById('toggle-pwd-btn')?.addEventListener('click', () => {
+      const inp = document.getElementById('login-password');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
     });
 
-    const alerts = [];
+    document.getElementById('login-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('login-submit-btn');
+      const usuario = document.getElementById('login-usuario').value.trim();
+      const password = document.getElementById('login-password').value;
+      btn.disabled = true;
+      btn.querySelector('span').innerText = 'Ingresando...';
+      try {
+        await SupaApi.signIn(usuario, password);
+        document.getElementById('login-password').value = '';
+        await this.enterApp();
+        Utils.showToast(`¡Bienvenido, ${SupaApi.perfil.nombre_mostrar}!`, 'success');
+      } catch (err) {
+        Utils.showAlert('No se pudo ingresar', err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.querySelector('span').innerText = 'Ingresar al Sistema';
+      }
+    });
 
-    db.pacientes.forEach(p => {
+    // Logout
+    document.getElementById('logout-btn')?.addEventListener('click', async () => {
+      await SupaApi.signOut();
+      this.pacientes = [];
+      this.segCred = [];
+      this.segAnemia = [];
+      this.showLogin();
+    });
+
+    // Sidebar móvil
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    const closeSidebar = () => { sidebar.classList.remove('open'); backdrop.classList.remove('open'); };
+    document.getElementById('hamburger-btn')?.addEventListener('click', () => { sidebar.classList.add('open'); backdrop.classList.add('open'); });
+    document.getElementById('sidebar-close-btn')?.addEventListener('click', closeSidebar);
+    backdrop?.addEventListener('click', closeSidebar);
+    document.querySelectorAll('.menu-item a').forEach(a => a.addEventListener('click', closeSidebar));
+
+    // Router
+    window.addEventListener('hashchange', () => this.handleRoute());
+
+    // Admin filtro E.E.S.S.
+    document.getElementById('admin-eess-filter')?.addEventListener('change', async (e) => {
+      this.adminEessFilter = e.target.value;
+      this.pacientesPage = 1;
+      await this.reloadData(true);
+      if (this.currentRoute === 'agenda') this.renderAgenda();
+      if (this.currentRoute === 'reportes') this.renderReportes();
+    });
+
+    // Refresh y Tutorial
+    document.getElementById('btn-refresh-data')?.addEventListener('click', async () => {
+      await this.reloadData(true);
+      if (this.currentRoute === 'agenda') this.renderAgenda();
+      if (this.currentRoute === 'admin') this.renderAdminPanel();
+      if (this.currentRoute === 'auditoria') this.renderAuditoria();
+    });
+    document.getElementById('btn-open-tutorial')?.addEventListener('click', () => this.openTutorial(this.currentRoute));
+
+    // Búsqueda rápida Ctrl+K
+    const openQS = () => {
+      document.getElementById('quick-search-dialog').classList.add('active');
+      const inp = document.getElementById('quick-search-input');
+      inp.value = '';
+      inp.focus();
+      this.renderQuickSearch('');
+    };
+    document.getElementById('btn-global-search-shortcut')?.addEventListener('click', openQS);
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (SupaApi.perfil) openQS();
+      }
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.dialog-overlay.active').forEach(d => d.classList.remove('active'));
+      }
+    });
+    document.getElementById('quick-search-input')?.addEventListener('input', (e) => this.renderQuickSearch(e.target.value));
+
+    // Cerrar modales
+    document.querySelectorAll('.dialog-close, .dialog-cancel-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.target.closest('.dialog-overlay')?.classList.remove('active');
+      });
+    });
+
+    // Filtros Dashboard
+    ['filter-tipo', 'filter-sexo', 'filter-comunidad', 'filter-etapa'].forEach(id => {
+      document.getElementById(id)?.addEventListener('change', () => {
+        this.pacientesPage = 1;
+        this.updateDashboard();
+      });
+    });
+    document.getElementById('global-search')?.addEventListener('input', () => {
+      this.pacientesPage = 1;
+      this.renderPacientesTable();
+    });
+    document.getElementById('clear-filters-btn')?.addEventListener('click', () => {
+      ['filter-tipo', 'filter-sexo', 'filter-comunidad', 'filter-etapa'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = 'all';
+      });
+      const gs = document.getElementById('global-search');
+      if (gs) gs.value = '';
+      this.pacientesPage = 1;
+      this.updateDashboard();
+    });
+
+    // Filtros Agenda
+    ['agenda-search', 'agenda-filter-range', 'agenda-filter-tipo', 'agenda-filter-comunidad'].forEach(id => {
+      const ev = id === 'agenda-search' ? 'input' : 'change';
+      document.getElementById(id)?.addEventListener(ev, () => this.renderAgenda());
+    });
+    document.querySelectorAll('.mini-kpi[data-agenda-quick]').forEach(card => {
+      card.addEventListener('click', () => {
+        const q = card.getAttribute('data-agenda-quick');
+        if (q === 'solo_vencidos' || q === 'proximos_7') {
+          document.getElementById('agenda-filter-range').value = q;
+          document.getElementById('agenda-filter-tipo').value = 'all';
+        } else {
+          document.getElementById('agenda-filter-range').value = 'vencidos_y_proximos';
+          document.getElementById('agenda-filter-tipo').value = q;
+        }
+        this.renderAgenda();
+      });
+    });
+    document.getElementById('btn-export-agenda')?.addEventListener('click', () => {
+      ExcelExporter.exportAgendaExcel(this.currentAlerts, SupaApi.eess?.nombre || 'MICRORED');
+    });
+
+    // Wizard Registro Paciente
+    document.getElementById('next-step-btn')?.addEventListener('click', () => this.nextWizardStep());
+    document.getElementById('prev-step-btn')?.addEventListener('click', () => this.setWizardStep(this.wizardStep - 1));
+    ['reg-dni', 'reg-cnv'].forEach(id => {
+      document.getElementById(id)?.addEventListener('blur', () => this.checkDuplicateGlobal());
+    });
+    ['reg-peso', 'reg-sem-gest'].forEach(id => {
+      document.getElementById(id)?.addEventListener('input', () => {
+        const peso = parseFloat(document.getElementById('reg-peso').value || '99');
+        const sem = parseInt(document.getElementById('reg-sem-gest').value || '40', 10);
+        if (peso < 2.5 || sem < 37) {
+          document.getElementById('reg-tipo-seguimiento').value = 'bpn';
+        }
+      });
+    });
+
+    // CRED controls
+    document.getElementById('cred-only-pending')?.addEventListener('change', () => this.renderTimelineCred(this.activeTimelineTab));
+    document.getElementById('save-control-btn')?.addEventListener('click', () => this.saveControlCredModal());
+    document.getElementById('btn-open-batch-cred')?.addEventListener('click', () => this.openBatchCredModal());
+    document.getElementById('batch-mes-select')?.addEventListener('change', () => this.renderBatchItems());
+    document.getElementById('save-batch-cred-btn')?.addEventListener('click', () => this.saveBatchCred());
+
+    // Anemia
+    document.getElementById('save-anemia-btn')?.addEventListener('click', () => this.saveControlAnemiaModal());
+
+    // Reportes
+    document.getElementById('export-excel-btn')?.addEventListener('click', () => {
+      try {
+        ExcelExporter.exportExcel(this.pacientes, this.segCred, this.segAnemia);
+      } catch (err) {
+        Utils.showAlert('Error al exportar', err.message, 'error');
+      }
+    });
+
+    // Admin
+    document.getElementById('btn-open-new-eess')?.addEventListener('click', () => {
+      document.getElementById('new-eess-form').reset();
+      document.getElementById('new-eess-dialog').classList.add('active');
+    });
+  },
+
+  // ==================== ROUTER ====================
+  async handleRoute() {
+    const rawHash = window.location.hash || '#dashboard';
+    const [routePart, queryPart] = rawHash.substring(1).split('?');
+    const route = routePart || 'dashboard';
+    const params = new URLSearchParams(queryPart || '');
+
+    // Proteger rutas de admin
+    if ((route === 'admin' || route === 'auditoria') && !SupaApi.isAdmin()) {
+      window.location.hash = '#dashboard';
+      return;
+    }
+
+    document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+    const target = document.getElementById(route);
+    if (target) target.classList.add('active');
+    this.currentRoute = route;
+
+    document.querySelectorAll('.menu-item').forEach(li => {
+      li.classList.toggle('active', li.getAttribute('data-route') === route);
+    });
+
+    const titles = {
+      dashboard: 'Panel Principal',
+      agenda: 'Alertas y Agenda',
+      'registro-paciente': 'Registrar Niño',
+      'seguimiento-cred': 'Seguimiento CRED',
+      'seguimiento-anemia': 'Anemia y Suplementación',
+      reportes: 'Reportes Excel MINSA',
+      admin: 'Panel Administrador',
+      auditoria: 'Auditoría del Sistema'
+    };
+    document.getElementById('topbar-title').innerText = titles[route] || 'CRED Multi-Red';
+
+    if (route === 'dashboard') {
+      this.updateDashboard();
+    } else if (route === 'agenda') {
+      this.renderAgenda();
+    } else if (route === 'registro-paciente') {
+      this.setWizardStep(1);
+      document.getElementById('reg-dup-alert-wrap').style.display = 'none';
+      this.populateEessSelectors();
+    } else if (route === 'seguimiento-cred') {
+      const dni = params.get('dni');
+      await this.openSeguimientoCredView(dni);
+    } else if (route === 'seguimiento-anemia') {
+      const dni = params.get('dni');
+      await this.openSeguimientoAnemiaView(dni);
+    } else if (route === 'reportes') {
+      this.renderReportes();
+    } else if (route === 'admin') {
+      await this.renderAdminPanel();
+    } else if (route === 'auditoria') {
+      await this.renderAuditoria();
+    }
+  },
+
+  // ==================== DASHBOARD & GRÁFICOS ====================
+  populateCommunities() {
+    const comms = [...new Set(this.pacientes.map(p => (p.comunidad || '').trim().toUpperCase()).filter(Boolean))].sort();
+    ['filter-comunidad', 'agenda-filter-comunidad'].forEach(id => {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      const prev = sel.value || 'all';
+      sel.innerHTML = '<option value="all">Todas las Comunidades</option>' + comms.map(c => `<option value="${c}">${c}</option>`).join('');
+      sel.value = comms.includes(prev) ? prev : 'all';
+    });
+  },
+
+  getFilteredPacientes() {
+    const fTipo = document.getElementById('filter-tipo')?.value || 'all';
+    const fSexo = document.getElementById('filter-sexo')?.value || 'all';
+    const fCom = document.getElementById('filter-comunidad')?.value || 'all';
+    const fEtapa = document.getElementById('filter-etapa')?.value || 'all';
+
+    let anemiaSi = null;
+    if (fEtapa === 'anemia_si') {
+      anemiaSi = new Set();
+      this.segAnemia.forEach(s => { if (s.actividad === 'DX ANEMIA DEFINITIVO' && String(s.valor || '').toUpperCase().includes('SI')) anemiaSi.add(String(s.dni_paciente)); });
+      this.segCred.forEach(s => { if (String(s.actividad || '').includes('DX ANEMIA') && String(s.valor || '').toUpperCase().includes('SI')) anemiaSi.add(String(s.dni_paciente)); });
+    }
+
+    return this.pacientes.filter(p => {
+      if (fTipo !== 'all' && p.tipo_seguimiento !== fTipo) return false;
+      if (fSexo !== 'all' && p.sexo !== fSexo) return false;
+      if (fCom !== 'all' && (p.comunidad || '').trim().toUpperCase() !== fCom) return false;
+      if (fEtapa !== 'all') {
+        const age = Utils.calculateExactAge(p.fecha_nacimiento);
+        if (fEtapa === 'rn' && age.totalDays > 29) return false;
+        if (fEtapa === '1_11m' && (age.years > 0 || age.totalDays <= 29)) return false;
+        if (fEtapa === '1_4a' && age.years < 1) return false;
+        if (fEtapa === 'anemia_si' && !anemiaSi.has(String(p.id))) return false;
+      }
+      return true;
+    });
+  },
+
+  updateDashboard() {
+    const filtered = this.getFilteredPacientes();
+    const dnis = new Set(filtered.map(p => String(p.id)));
+    const fCred = this.segCred.filter(s => dnis.has(String(s.dni_paciente)));
+    const fAnemia = this.segAnemia.filter(s => dnis.has(String(s.dni_paciente)));
+
+    document.getElementById('stat-total-pacientes').innerText = filtered.length;
+    document.getElementById('stat-termino').innerText = filtered.filter(p => p.tipo_seguimiento === 'termino').length;
+    document.getElementById('stat-bpn').innerText = filtered.filter(p => p.tipo_seguimiento === 'bpn').length;
+
+    // 1. Demografía
+    this.renderChart('chart-demografia', 'bar', {
+      labels: ['A Término', 'BPN / Prematuros'],
+      datasets: [
+        { label: 'M', data: [filtered.filter(p => p.tipo_seguimiento === 'termino' && p.sexo === 'M').length, filtered.filter(p => p.tipo_seguimiento === 'bpn' && p.sexo === 'M').length], backgroundColor: 'rgba(15,118,110,0.82)', borderRadius: 8 },
+        { label: 'F', data: [filtered.filter(p => p.tipo_seguimiento === 'termino' && p.sexo === 'F').length, filtered.filter(p => p.tipo_seguimiento === 'bpn' && p.sexo === 'F').length], backgroundColor: 'rgba(225,29,72,0.75)', borderRadius: 8 }
+      ]
+    }, { scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } });
+
+    // 2. Anemia
+    let no = 0, si = 0, obs = 0;
+    const countDx = (val) => {
+      const v = String(val || '').toUpperCase().trim();
+      if (v.includes('SI')) si++;
+      else if (v.includes('NO')) no++;
+      else if (v.includes('OBSERVADO')) obs++;
+    };
+    fAnemia.forEach(s => { if (s.actividad === 'DX ANEMIA DEFINITIVO') countDx(s.valor); });
+    fCred.forEach(s => { if (String(s.actividad || '').includes('DX ANEMIA')) countDx(s.valor); });
+    this.renderChart('chart-anemia', 'doughnut', {
+      labels: ['Sin Anemia', 'Con Anemia', 'Observado'],
+      datasets: [{ data: [no, si, obs], backgroundColor: ['#10b981', '#e11d48', '#f59e0b'], borderWidth: 0 }]
+    }, { cutout: '66%', plugins: { legend: { position: 'bottom' } } });
+
+    // 3. Vacunas
+    const vLabels = ['BCG', 'HVB', 'ROTA 1', 'ROTA 2', 'PENTA 1', 'PENTA 2', 'PENTA 3', 'VARICELA'];
+    const vData = vLabels.map(lbl => {
+      if (!filtered.length) return 0;
+      const norm = Utils.normalizeActName(lbl);
+      const count = filtered.filter(p => fCred.some(s => String(s.dni_paciente) === String(p.id) && Utils.normalizeActName(s.actividad).startsWith(norm) && s.fecha_realizada)).length;
+      return Math.round((count / filtered.length) * 100);
+    });
+    this.renderChart('chart-vacunas', 'bar', {
+      labels: vLabels,
+      datasets: [{ label: '% Cobertura', data: vData, backgroundColor: 'rgba(2,132,199,0.82)', borderRadius: 6 }]
+    }, { indexAxis: 'y', scales: { x: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } });
+
+    // 4. CRED por etapa
+    const cGroups = [
+      { lbl: 'RN', match: m => m === 'RN' },
+      { lbl: '1-11m', match: m => /^[0-9]+ MES/.test(m) && !['12 MESES','15 MESES','18 MESES','24 MESES','30 MESES','36 MESES','48 MESES'].includes(m) },
+      { lbl: '1 Año', match: m => ['12 MESES','15 MESES','18 MESES','21 MESES'].includes(m) },
+      { lbl: '2 Años', match: m => ['24 MESES','30 MESES'].includes(m) },
+      { lbl: '3 Años', match: m => ['36 MESES','42 MESES'].includes(m) },
+      { lbl: '4 Años', match: m => ['48 MESES','54 MESES'].includes(m) }
+    ];
+    const cData = cGroups.map(g => {
+      const items = fCred.filter(s => g.match(Utils.normalizeMesControl(s.mes_control)) && String(s.actividad || '').includes('CRED'));
+      if (!items.length) return 0;
+      return Math.round((items.filter(s => s.fecha_realizada).length / items.length) * 100);
+    });
+    this.renderChart('chart-cred', 'bar', {
+      labels: cGroups.map(g => g.lbl),
+      datasets: [{ label: '% Avance', data: cData, backgroundColor: 'rgba(13,148,136,0.82)', borderRadius: 8 }]
+    }, { scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } });
+
+    this.renderPacientesTable();
+  },
+
+  renderChart(canvasId, type, data, extraOptions = {}) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    if (this.charts[canvasId]) this.charts[canvasId].destroy();
+    this.charts[canvasId] = new Chart(canvas.getContext('2d'), {
+      type,
+      data,
+      options: { responsive: true, maintainAspectRatio: false, ...extraOptions }
+    });
+  },
+
+  renderPacientesTable() {
+    const tbody = document.getElementById('pacientes-table-body');
+    const pag = document.getElementById('pacientes-pagination');
+    if (!tbody) return;
+    const q = (document.getElementById('global-search')?.value || '').toLowerCase().trim();
+    const list = this.getFilteredPacientes().filter(p => {
+      if (!q) return true;
+      return `${p.id} ${p.nombres} ${p.hc} ${p.comunidad || ''}`.toLowerCase().includes(q);
+    });
+
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:32px; color:var(--slate-500);">No se encontraron niños con los filtros aplicados.</td></tr>`;
+      pag.innerHTML = '';
+      return;
+    }
+
+    const totalPages = Math.max(1, Math.ceil(list.length / this.pacientesPageSize));
+    if (this.pacientesPage > totalPages) this.pacientesPage = totalPages;
+    const start = (this.pacientesPage - 1) * this.pacientesPageSize;
+    const items = list.slice(start, start + this.pacientesPageSize);
+    const isAdmin = SupaApi.isAdmin();
+
+    tbody.innerHTML = items.map(p => {
+      const age = Utils.calculateExactAge(p.fecha_nacimiento);
+      const badge = p.tipo_seguimiento === 'bpn'
+        ? '<span class="badge badge-warning">BPN / Prem.</span>'
+        : '<span class="badge badge-success">A Término</span>';
+      return `
+        <tr>
+          <td><strong>${p.hc || '-'}</strong></td>
+          <td>${p.id}</td>
+          <td><strong>${p.nombres}</strong></td>
+          <td>${age.text}</td>
+          <td>${badge}</td>
+          ${isAdmin ? `<td class="admin-only-col">${SupaApi.getEessNameById(p.eess_id)}</td>` : ''}
+          <td>
+            <div class="row-actions">
+              <button class="btn btn-soft btn-sm" onclick="window.location.hash='#seguimiento-cred?dni=${encodeURIComponent(p.id)}'">📈 CRED</button>
+              <button class="btn btn-danger-soft btn-sm" onclick="window.location.hash='#seguimiento-anemia?dni=${encodeURIComponent(p.id)}'">🩸 Anemia</button>
+              <button class="btn btn-outline btn-sm" onclick="App.openEditPacienteModal('${p.id}')">✏️</button>
+            </div>
+          </td>
+        </tr>`;
+    }).join('');
+
+    pag.innerHTML = `
+      <span>Mostrando <strong>${start + 1}-${Math.min(start + this.pacientesPageSize, list.length)}</strong> de <strong>${list.length}</strong> niños</span>
+      ${totalPages > 1 ? `
+        <div class="pagination-controls">
+          <button class="btn btn-outline btn-sm" ${this.pacientesPage <= 1 ? 'disabled' : ''} onclick="App.pacientesPage--; App.renderPacientesTable();">⬅️ Anterior</button>
+          <span>Página <strong>${this.pacientesPage}</strong> / ${totalPages}</span>
+          <button class="btn btn-outline btn-sm" ${this.pacientesPage >= totalPages ? 'disabled' : ''} onclick="App.pacientesPage++; App.renderPacientesTable();">Siguiente ➡️</button>
+        </div>` : ''}
+    `;
+  },
+
+  // ==================== ALERTAS Y AGENDA 2.0 ====================
+  computeAlerts(range = 'vencidos_y_proximos', tipo = 'all', comunidad = 'all', search = '') {
+    const today = new Date(); today.setHours(12, 0, 0, 0);
+    const byDni = new Map();
+    this.segCred.forEach(s => {
+      const k = String(s.dni_paciente);
+      if (!byDni.has(k)) byDni.set(k, []);
+      byDni.get(k).push(s);
+    });
+
+    const out = [];
+    this.pacientes.forEach(p => {
       if (!p.fecha_nacimiento) return;
-      const catalog = p.tipo_seguimiento === 'bpn' ? this.credPrematurosActividades : this.credTerminoActividades;
-      const pSegs = segByDni.get(String(p.id)) || [];
+      if (comunidad !== 'all' && (p.comunidad || '').trim().toUpperCase() !== comunidad) return;
+      const catalog = p.tipo_seguimiento === 'bpn' ? CredCatalog.bpn : CredCatalog.termino;
+      const pSegs = byDni.get(String(p.id)) || [];
 
       Object.keys(catalog).forEach(tab => {
         (catalog[tab] || []).forEach(act => {
           if (act.type === 'auto' || Utils.isAutoDaysActivity(act.name)) return;
-          // Enfocarse en controles clave, vacunas, dosajes, hierro y visitas domiciliarias
-          const actUpper = act.name.toUpperCase();
-          const isKeyControl = actUpper.includes('CRED') || actUpper.includes('VISITA') || actUpper.includes('V.D') || actUpper.includes('2-7 DIAS') || actUpper.includes('TAMIZAJE NEONATAL') || actUpper.includes('DOSAJE') || actUpper.includes('HIERRO') || actUpper.includes('PENTA') || actUpper.includes('SPR') || actUpper.includes('BCG') || actUpper.includes('HVB');
-          if (!isKeyControl) return;
+          const up = act.name.toUpperCase();
+          const isCred = up.includes('CRED');
+          const isVac = up.includes('BCG') || up.includes('HVB') || up.includes('PENTA') || up.includes('IPV') || up.includes('NEUMO') || up.includes('ROTA') || up.includes('SPR') || up.includes('VARICELA') || up.includes('AMA') || up.includes('DPT') || up.includes('INFLUENZA');
+          const isVis = up.includes('V.D') || up.includes('V,D') || up.includes('2-7 DIAS');
+          const isHierro = up.includes('HIERRO') || up.includes('DOSAJE');
+          if (!isCred && !isVac && !isVis && !isHierro) return;
 
-          const targetAct = Utils.normalizeActName(act.name);
-          const targetMes = Utils.normalizeMesControl(act.mes || 'RN');
-          const done = pSegs.some(s =>
-            Utils.normalizeActName(s.actividad) === targetAct &&
-            Utils.normalizeMesControl(s.mes_control) === targetMes &&
-            (s.fecha_realizada || s.valor)
-          );
+          if (tipo === 'cred' && !isCred) return;
+          if (tipo === 'vacunas' && !isVac) return;
+          if (tipo === 'visitas' && !isVis) return;
+          if (tipo === 'hierro' && !isHierro) return;
+
+          const normAct = Utils.normalizeActName(act.name);
+          const normMes = Utils.normalizeMesControl(act.mes || 'RN');
+          const done = pSegs.some(s => Utils.normalizeActName(s.actividad) === normAct && Utils.normalizeMesControl(s.mes_control) === normMes && (s.fecha_realizada || s.valor));
           if (done) return;
 
           const fechaSug = Utils.calculateScheduledDate(p.fecha_nacimiento, act.mes || 'RN', act.name);
           if (!fechaSug) return;
           const parts = fechaSug.split('-');
-          if (parts.length !== 3) return;
           const sugDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 12, 0, 0);
-          const diffDays = Math.round((sugDate - today) / (1000 * 60 * 60 * 24));
+          const diffDays = Math.round((sugDate - today) / 86400000);
 
-          let include = false;
-          if (rangeFilter === 'vencidos_y_proximos') include = diffDays >= -90 && diffDays <= 7;
-          else if (rangeFilter === 'solo_vencidos') include = diffDays >= -90 && diffDays < 0;
-          else if (rangeFilter === 'proximos_7') include = diffDays >= 0 && diffDays <= 7;
-          else if (rangeFilter === 'proximos_15') include = diffDays >= 0 && diffDays <= 15;
+          let ok = false;
+          if (range === 'vencidos_y_proximos') ok = diffDays >= -90 && diffDays <= 7;
+          else if (range === 'solo_vencidos') ok = diffDays >= -90 && diffDays < 0;
+          else if (range === 'proximos_7') ok = diffDays >= 0 && diffDays <= 7;
+          else if (range === 'proximos_15') ok = diffDays >= 0 && diffDays <= 15;
+          if (!ok) return;
 
-          if (!include) return;
-
-          if (searchQuery) {
-            const haystack = `${p.nombres} ${p.hc} ${p.comunidad || ''} ${act.name}`.toLowerCase();
-            if (!haystack.includes(searchQuery)) return;
-          }
-
-          alerts.push({ paciente: p, tab, act, fechaSug, diffDays });
+          if (search && !`${p.nombres} ${p.hc} ${p.comunidad || ''} ${act.name}`.toLowerCase().includes(search)) return;
+          out.push({ paciente: p, tab, act, fechaSug, diffDays, isVis, isVac });
         });
       });
     });
 
-    // Ordenar: los que vencen hoy / más cercanos primero, luego vencidos recientes
-    alerts.sort((a, b) => a.diffDays - b.diffDays);
+    out.sort((a, b) => a.diffDays - b.diffDays);
+    return out;
+  },
 
-    if (summaryEl) {
-      const vencidosCount = alerts.filter(a => a.diffDays < 0).length;
-      const proximosCount = alerts.filter(a => a.diffDays >= 0).length;
-      summaryEl.innerHTML = `Se encontraron <strong>${alerts.length}</strong> atenciones pendientes en este rango (<strong>${vencidosCount}</strong> vencidas, <strong>${proximosCount}</strong> próximas).`;
+  updateNavAlertCount() {
+    const all = this.computeAlerts('vencidos_y_proximos', 'all', 'all', '');
+    document.getElementById('stat-alertas').innerText = all.length;
+    const badge = document.getElementById('nav-alert-count');
+    if (badge) {
+      badge.innerText = all.length > 99 ? '99+' : all.length;
+      badge.style.display = all.length > 0 ? 'inline-block' : 'none';
     }
+    document.getElementById('ag-kpi-vencidos').innerText = all.filter(a => a.diffDays < 0).length;
+    document.getElementById('ag-kpi-semana').innerText = all.filter(a => a.diffDays >= 0 && a.diffDays <= 7).length;
+    document.getElementById('ag-kpi-visitas').innerText = all.filter(a => a.isVis).length;
+    document.getElementById('ag-kpi-vacunas').innerText = all.filter(a => a.isVac).length;
+  },
 
-    if (alerts.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="text-center" style="color: var(--text-muted); padding: 30px;">🎉 No hay alertas pendientes en este rango.</td></tr>`;
+  renderAgenda() {
+    const range = document.getElementById('agenda-filter-range')?.value || 'vencidos_y_proximos';
+    const tipo = document.getElementById('agenda-filter-tipo')?.value || 'all';
+    const com = document.getElementById('agenda-filter-comunidad')?.value || 'all';
+    const q = (document.getElementById('agenda-search')?.value || '').toLowerCase().trim();
+
+    this.currentAlerts = this.computeAlerts(range, tipo, com, q);
+    const tbody = document.getElementById('agenda-table-body');
+    const summary = document.getElementById('agenda-summary');
+    const emptySvg = document.getElementById('agenda-empty-svg');
+
+    summary.innerHTML = `Mostrando <strong>${this.currentAlerts.length}</strong> alertas en este filtro.`;
+    if (this.currentAlerts.length === 0) {
+      tbody.innerHTML = '';
+      emptySvg.style.display = 'block';
+      emptySvg.innerHTML = Svgs.allClear() + '<p style="margin-top:8px; color:var(--green); font-weight:700;">¡Todo al día en este rango!</p>';
       return;
     }
+    emptySvg.style.display = 'none';
 
-    alerts.slice(0, 150).forEach(({ paciente: p, tab, act, fechaSug, diffDays }) => {
-      const ageInfo = Utils.calculateExactAge(p.fecha_nacimiento);
-      let estadoBadge = '';
-      if (diffDays < 0) {
-        estadoBadge = `<span class="badge badge-danger">🔴 Vencido hace ${Math.abs(diffDays)} d</span>`;
-      } else if (diffDays === 0) {
-        estadoBadge = `<span class="badge badge-warning">🟡 Toca HOY</span>`;
-      } else {
-        estadoBadge = `<span class="badge badge-info">🟢 En ${diffDays} día${diffDays === 1 ? '' : 's'}</span>`;
-      }
+    const eessName = SupaApi.eess?.nombre || 'Establecimiento de Salud';
+    tbody.innerHTML = this.currentAlerts.slice(0, 150).map(a => {
+      const p = a.paciente;
+      const age = Utils.calculateExactAge(p.fecha_nacimiento);
+      const estado = a.diffDays < 0
+        ? `<span class="badge badge-danger">🔴 Vencido ${Math.abs(a.diffDays)}d</span>`
+        : (a.diffDays === 0 ? `<span class="badge badge-warning">🟡 HOY</span>` : `<span class="badge badge-info">🟢 En ${a.diffDays}d</span>`);
+      const phone = String(p.celular_madre || '').replace(/\D/g, '');
+      const msg = encodeURIComponent(`Hola, le escribimos de ${eessName} (CRED) para recordarle "${a.act.name}" de ${p.nombres} programado para el ${Utils.formatDateToShow(a.fechaSug)}.`);
+      const telHtml = phone.length >= 9
+        ? `<div class="row-actions"><span>${phone}</span><a href="https://wa.me/51${phone.slice(-9)}?text=${msg}" target="_blank" class="btn btn-soft btn-sm">📱 WA</a></div>`
+        : `<span style="color:var(--slate-400);">${p.celular_madre || 'Sin cel.'}</span>`;
+      return `
+        <tr>
+          <td><strong>${p.nombres}</strong><br><span style="font-size:11.5px; color:var(--slate-500);">HC: ${p.hc || '-'} ${p.comunidad ? `| ${p.comunidad}` : ''}</span></td>
+          <td>${age.text}</td>
+          <td><strong>${a.act.name}</strong><br><span style="font-size:11.5px; color:var(--slate-500);">${a.act.mes}</span></td>
+          <td>${Utils.formatDateToShow(a.fechaSug)}</td>
+          <td>${estado}</td>
+          <td>${telHtml}</td>
+          <td><button class="btn btn-primary btn-sm" onclick="App.activeTimelineTab='${a.tab}'; window.location.hash='#seguimiento-cred?dni=${encodeURIComponent(p.id)}'">📈 Ir</button></td>
+        </tr>`;
+    }).join('');
+  },
 
-      const rawPhone = String(p.celular_madre || '').replace(/\D/g, '');
-      const waMsg = encodeURIComponent(`Hola, le escribimos del C.S. San Sebastián (CRED) para recordarle el control "${act.name}" de ${p.nombres} programado para el ${Utils.formatDateToShow(fechaSug)}.`);
-      const phoneHtml = rawPhone.length >= 9
-        ? `<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"><span>${rawPhone}</span><a href="https://wa.me/51${rawPhone.slice(-9)}?text=${waMsg}" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration:none;">📱 WhatsApp</a></div>`
-        : `<span style="color: var(--text-muted);">${p.celular_madre || 'Sin celular'}</span>`;
-
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td><strong>${p.nombres}</strong><br><span style="font-size:12px; color:var(--text-muted);">HC: ${p.hc} ${p.comunidad ? `| ${p.comunidad}` : ''}</span></td>
-        <td>${ageInfo.text}</td>
-        <td><strong>${act.name}</strong><br><span style="font-size:12px; color:var(--text-muted);">${act.mes}</span></td>
-        <td>${Utils.formatDateToShow(fechaSug)}</td>
-        <td>${estadoBadge}</td>
-        <td>${phoneHtml}</td>
-        <td>
-          <button class="btn btn-primary btn-sm" onclick="App.activeTimelineTab='${tab}'; App.openSeguimiento('${p.id}', 'cred')">📈 Ir al CRED</button>
-        </td>
-      `;
-      tbody.appendChild(tr);
+  // ==================== REGISTRO PACIENTE & DUPLICADOS ====================
+  setWizardStep(step) {
+    this.wizardStep = Math.max(1, Math.min(3, step));
+    document.querySelectorAll('.wizard-panel').forEach((el, i) => el.classList.toggle('active', i + 1 === this.wizardStep));
+    document.querySelectorAll('.step-item').forEach((el, i) => {
+      el.classList.remove('active', 'completed');
+      if (i + 1 < this.wizardStep) el.classList.add('completed');
+      if (i + 1 === this.wizardStep) el.classList.add('active');
     });
+    document.getElementById('wizard-line').style.width = `${((this.wizardStep - 1) / 2) * 76}%`;
+    document.getElementById('prev-step-btn').style.display = this.wizardStep === 1 ? 'none' : '';
+    document.getElementById('next-step-btn').innerText = this.wizardStep === 3 ? '✅ Registrar Niño' : 'Siguiente ➡️';
   },
 
-  // Guardar nuevo paciente
-  saveNewPacienteFromForm() {
-    const id = document.getElementById('reg-dni').value.trim() || document.getElementById('reg-cnv').value.trim() || Utils.generateTempId();
-    const nombres = document.getElementById('reg-nombres').value.toUpperCase().trim();
-    
-    const nuevoPaciente = {
-      id: id,
-      distrito: document.getElementById('reg-distrito').value.trim(),
-      eess: document.getElementById('reg-eess').value.trim(),
-      hc: document.getElementById('reg-hc').value.trim(),
-      tipo_doc: document.getElementById('reg-dni').value.trim() ? "DNI" : "CNV",
-      nombres: nombres,
-      sexo: document.getElementById('reg-sexo').value,
-      peso_nacer: document.getElementById('reg-peso').value,
-      sem_gest: document.getElementById('reg-sem-gest').value,
-      fecha_nacimiento: document.getElementById('reg-fecha-nac').value,
-      comunidad: document.getElementById('reg-comunidad').value.trim(),
-      dni_madre: document.getElementById('reg-dni-madre').value.trim(),
-      nombres_madre: document.getElementById('reg-nombre-madre').value.toUpperCase().trim(),
-      celular_madre: document.getElementById('reg-celular-madre').value.trim(),
-      tipo_seguimiento: document.getElementById('reg-tipo-seguimiento').value,
-      fecha_registro: new Date().toISOString()
-    };
-    
-    Api.savePacienteLocal(nuevoPaciente);
-    Utils.showAlert("Registro Exitoso", `Paciente ${nombres} registrado localmente con éxito y encolado para sincronización.`, "success");
-    
-    // Resetear formulario
-    document.querySelectorAll('.wizard-panel input, .wizard-panel select').forEach(input => input.value = '');
-    window.location.hash = "#dashboard";
-  },
+  async checkDuplicateGlobal() {
+    const id = document.getElementById('reg-dni').value.trim() || document.getElementById('reg-cnv').value.trim();
+    const wrap = document.getElementById('reg-dup-alert-wrap');
+    if (!id || id.length < 7) { wrap.style.display = 'none'; return null; }
 
-  // Ir a la vista de seguimiento CRED de un paciente
-  openSeguimiento(dni, module) {
-    this.selectedPaciente = Api.getPacienteById(dni);
-    if (!this.selectedPaciente) {
-      Utils.showAlert("Error", "Error al cargar paciente", "error");
-      return;
-    }
-    if (module === 'cred') {
-      window.location.hash = `#seguimiento-cred?dni=${dni}`;
+    const found = await SupaApi.buscarPacienteGlobal(id);
+    if (!found) { wrap.style.display = 'none'; return null; }
+
+    wrap.style.display = 'block';
+    if (found.mismo_eess) {
+      wrap.innerHTML = `<div class="dup-alert">⚠️ El documento <strong>${found.paciente_id}</strong> ya está registrado en tu establecimiento: <strong>${found.nombres}</strong> (HC: ${found.hc}). <button type="button" class="btn btn-soft btn-sm" onclick="window.location.hash='#seguimiento-cred?dni=${encodeURIComponent(found.paciente_id)}'">Abrir Ficha</button></div>`;
     } else {
-      window.location.hash = `#seguimiento-anemia?dni=${dni}`;
+      wrap.innerHTML = `<div class="dup-alert">🏥 <strong>¡Padrón Único!</strong> Este niño (<strong>${found.nombres}</strong>) ya está registrado en <strong>${found.eess_nombre}</strong>. Solo el <strong>Administrador</strong> puede transferirlo a tu establecimiento para evitar duplicados.</div>`;
+    }
+    return found;
+  },
+
+  async nextWizardStep() {
+    if (this.wizardStep === 1) {
+      const hc = document.getElementById('reg-hc').value.trim();
+      const nombres = document.getElementById('reg-nombres').value.trim();
+      const fnac = document.getElementById('reg-fecha-nac').value;
+      if (!hc || !nombres || !fnac) {
+        Utils.showAlert('Campos Obligatorios', 'Completa Historia Clínica, Nombres y Fecha de Nacimiento.', 'warning');
+        return;
+      }
+      const dup = await this.checkDuplicateGlobal();
+      if (dup && !SupaApi.isAdmin()) {
+        Utils.showAlert('Paciente Existente en la Red', `Este DNI/CNV ya pertenece a ${dup.nombres} en ${dup.eess_nombre}. No se puede duplicar; solicita al Administrador la transferencia.`, 'warning');
+        return;
+      }
+      this.setWizardStep(2);
+    } else if (this.wizardStep === 2) {
+      this.setWizardStep(3);
+    } else {
+      const id = document.getElementById('reg-dni').value.trim() || document.getElementById('reg-cnv').value.trim() || Utils.generateTempId();
+      try {
+        const saved = await SupaApi.savePaciente({
+          id,
+          eess_id: document.getElementById('reg-eess-select').value || SupaApi.perfil.eess_id,
+          hc: document.getElementById('reg-hc').value.trim(),
+          tipo_doc: document.getElementById('reg-dni').value.trim() ? 'DNI' : 'CNV',
+          nombres: document.getElementById('reg-nombres').value,
+          sexo: document.getElementById('reg-sexo').value,
+          peso_nacer: document.getElementById('reg-peso').value,
+          sem_gest: document.getElementById('reg-sem-gest').value,
+          fecha_nacimiento: document.getElementById('reg-fecha-nac').value,
+          distrito: document.getElementById('reg-distrito').value,
+          comunidad: document.getElementById('reg-comunidad').value,
+          dni_madre: document.getElementById('reg-dni-madre').value,
+          nombres_madre: document.getElementById('reg-nombre-madre').value,
+          celular_madre: document.getElementById('reg-celular-madre').value,
+          tipo_seguimiento: document.getElementById('reg-tipo-seguimiento').value
+        });
+        document.getElementById('registro-paciente-form').reset();
+        await this.reloadData();
+        Utils.showToast(`Paciente ${saved.nombres} guardado en tiempo real`, 'success');
+        window.location.hash = `#seguimiento-cred?dni=${encodeURIComponent(saved.id)}`;
+      } catch (err) {
+        Utils.showAlert('Error al registrar', err.message, 'error');
+      }
     }
   },
 
-  // INICIALIZAR VISTA SEGUIMIENTO CRED
-  initSeguimientoCredView() {
-    // Si no hay paciente cargado, redirigir
-    const urlParams = new URLSearchParams(window.location.hash.split('?')[1] || '');
-    const dni = urlParams.get('dni');
-    
+  // ==================== SEGUIMIENTO CRED ====================
+  async openSeguimientoCredView(dni) {
     if (dni) {
-      this.selectedPaciente = Api.getPacienteById(dni);
+      this.selectedPaciente = this.pacientes.find(p => String(p.id) === String(dni)) || null;
     }
-    
-    if (!this.selectedPaciente) {
-      window.location.hash = "#dashboard";
-      return;
-    }
-    
+    if (!this.selectedPaciente) { window.location.hash = '#dashboard'; return; }
+
+    this.selectedPacienteCred = await SupaApi.fetchSeguimientoCredByPaciente(this.selectedPaciente.id);
     const p = this.selectedPaciente;
-    const ageInfo = Utils.calculateExactAge(p.fecha_nacimiento);
-    
-    // Mostrar cabecera del paciente
+    const age = Utils.calculateExactAge(p.fecha_nacimiento);
+
     document.getElementById('cred-paciente-info').innerHTML = `
-      <div style="background-color: var(--primary-light); padding: 20px; border-radius: var(--radius-md); border-left: 5px solid var(--primary); margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap;">
+      <div class="patient-banner">
         <div>
-          <h2 style="color: var(--primary); font-size: 20px; font-weight: 700;">👶 ${p.nombres}</h2>
-          <p style="margin-top: 6px; font-size: 14px; color: var(--text-main);">
-            <strong>DNI/CNV:</strong> ${p.id} | 
-            <strong>HC:</strong> ${p.hc} | 
-            <strong>F. Nacimiento:</strong> ${Utils.formatDateToShow(p.fecha_nacimiento)} | 
-            <strong>Edad Actual:</strong> ${ageInfo.text} | 
-            <strong>Tipo:</strong> ${p.tipo_seguimiento === 'termino' ? 'A Término' : 'BPN/Prematuro'}
-          </p>
+          <h2>👶 ${p.nombres}</h2>
+          <div class="patient-meta">
+            <span><strong>DNI/CNV:</strong> ${p.id}</span>
+            <span><strong>HC:</strong> ${p.hc}</span>
+            <span><strong>Nac.:</strong> ${Utils.formatDateToShow(p.fecha_nacimiento)}</span>
+            <span><strong>Edad:</strong> ${age.text}</span>
+            <span><strong>Sede:</strong> ${SupaApi.getEessNameById(p.eess_id)}</span>
+          </div>
         </div>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <button class="btn btn-outline" style="border-color: var(--primary); color: var(--primary); padding: 8px 16px; font-size: 14px;" onclick="window.print()">🖨️ Imprimir Ficha</button>
-          <button class="btn btn-outline" style="border-color: var(--primary); color: var(--primary); padding: 8px 16px; font-size: 14px;" onclick="App.openEditPacienteModal('${p.id}')">✏️ Editar Datos</button>
+        <div class="header-btn-group">
+          ${SupaApi.isAdmin() ? `<button class="btn btn-soft btn-sm" onclick="App.openTransferModal('${p.id}')">🔄 Transferir E.E.S.S.</button>` : ''}
+          <button class="btn btn-danger-soft btn-sm" onclick="window.location.hash='#seguimiento-anemia?dni=${encodeURIComponent(p.id)}'">🩸 Anemia</button>
+          <button class="btn btn-outline btn-sm" onclick="window.print()">🖨️ Imprimir</button>
+          <button class="btn btn-outline btn-sm" onclick="App.openEditPacienteModal('${p.id}')">✏️ Editar</button>
         </div>
-      </div>
-    `;
-    
-    // Renderizar las pestañas de edad (habilitadas para Término y BPN)
-    const tabContainer = document.getElementById('cred-tabs');
-    tabContainer.innerHTML = '';
-    
-    const tabs = ['RN', '1-11 MESES', '1 AÑO', '2 AÑOS', '3 AÑOS', '4 AÑOS'];
-    
-    tabs.forEach(tab => {
-      const btn = document.createElement('button');
-      btn.className = `tab-btn ${this.activeTimelineTab === tab ? 'active' : ''}`;
-      btn.innerText = tab;
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#cred-tabs .tab-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        this.activeTimelineTab = tab;
-        this.renderTimelineCred(tab);
-      });
-      tabContainer.appendChild(btn);
-    });
-    
+      </div>`;
+
+    this.renderCredTabs();
     this.renderTimelineCred(this.activeTimelineTab);
   },
 
-  // Renderizar la línea de tiempo CRED
+  renderCredTabs() {
+    const p = this.selectedPaciente;
+    const catalog = p.tipo_seguimiento === 'bpn' ? CredCatalog.bpn : CredCatalog.termino;
+    const tabs = ['RN', '1-11 MESES', '1 AÑO', '2 AÑOS', '3 AÑOS', '4 AÑOS'];
+    const wrap = document.getElementById('cred-tabs');
+    wrap.innerHTML = tabs.map(tab => {
+      const manual = (catalog[tab] || []).filter(a => a.type !== 'auto' && !Utils.isAutoDaysActivity(a.name));
+      const done = manual.filter(a => this.selectedPacienteCred.some(s =>
+        Utils.normalizeActName(s.actividad) === Utils.normalizeActName(a.name) &&
+        Utils.normalizeMesControl(s.mes_control) === Utils.normalizeMesControl(a.mes || 'RN') &&
+        (s.fecha_realizada || s.valor)
+      )).length;
+      return `<button class="tab-btn ${this.activeTimelineTab === tab ? 'active' : ''}" onclick="App.activeTimelineTab='${tab}'; App.renderCredTabs(); App.renderTimelineCred('${tab}');">${tab}<span class="tab-count">${done}/${manual.length}</span></button>`;
+    }).join('');
+  },
+
   renderTimelineCred(tab) {
     const container = document.getElementById('cred-timeline-container');
-    container.innerHTML = '';
-    
     const p = this.selectedPaciente;
-    const catalog = p.tipo_seguimiento === 'bpn' ? this.credPrematurosActividades : this.credTerminoActividades;
-    const actividades = catalog[tab] || [];
-    
-    // Si no está registrado en el catálogo (ej. 3 o 4 años de BPN), crearlo dinámicamente
-    if (actividades.length === 0 && (tab === '3 AÑOS' || tab === '4 AÑOS')) {
-      const yearsVal = tab === '3 AÑOS' ? 36 : 48;
-      // Añadir controles de 3 o 4 años
-      actividades.push(
-        { name: `CRED ${tab}`, type: "date", mes: `${yearsVal} MESES`, desc: `Control CRED ${tab}` },
-        { name: "VISITA DOMICIL. 1", type: "date", mes: `${yearsVal} MESES`, desc: "Visita Domiciliaria 1" }
-      );
-    }
+    const catalog = p.tipo_seguimiento === 'bpn' ? CredCatalog.bpn : CredCatalog.termino;
+    const acts = catalog[tab] || [];
+    const onlyPending = document.getElementById('cred-only-pending')?.checked;
 
-    const seguimientos = Api.getSeguimientoCredByPaciente(p.id);
-    
     const listEl = document.createElement('div');
     listEl.className = 'timeline';
-    
-    actividades.forEach(act => {
-      const targetActNormalized = Utils.normalizeActName(act.name);
-      const targetMesNormalized = Utils.normalizeMesControl(act.mes || "RN");
+    let shown = 0;
 
-      // Buscar si el paciente ya tiene registrado este seguimiento
-      let segRealizado = seguimientos.find(s => 
-        Utils.normalizeActName(s.actividad) === targetActNormalized && 
-        Utils.normalizeMesControl(s.mes_control) === targetMesNormalized
-      );
-      
-      let hasCompleted = !!(segRealizado && (segRealizado.fecha_realizada || segRealizado.valor));
-      let displayValue = segRealizado ? segRealizado.valor : "";
-      const isAuto = act.type === "auto";
-      
+    acts.forEach(act => {
+      const normAct = Utils.normalizeActName(act.name);
+      const normMes = Utils.normalizeMesControl(act.mes || 'RN');
+      let seg = this.selectedPacienteCred.find(s => Utils.normalizeActName(s.actividad) === normAct && Utils.normalizeMesControl(s.mes_control) === normMes);
+      const isAuto = act.type === 'auto';
+      let hasCompleted = !!(seg && (seg.fecha_realizada || seg.valor));
+      let displayVal = seg ? seg.valor : '';
+
       if (isAuto) {
-        const calculatedVal = this.calculateAutoDias(p, act.mes || "RN", act.name, seguimientos);
-        displayValue = calculatedVal;
-        hasCompleted = calculatedVal !== "";
-        if (hasCompleted) {
-          if (!segRealizado) {
-            segRealizado = {
-              actividad: act.name,
-              mes_control: act.mes || "RN",
-              valor: calculatedVal
-            };
-          } else {
-            segRealizado.valor = calculatedVal;
-          }
-        }
+        displayVal = this.calculateAutoDias(p, act.mes || 'RN', act.name, this.selectedPacienteCred);
+        hasCompleted = displayVal !== '';
       }
-      
-      const isPending = !hasCompleted;
-      
+      if (onlyPending && hasCompleted) return;
+      shown++;
+
+      const fechaSug = Utils.calculateScheduledDate(p.fecha_nacimiento, act.mes || 'RN', act.name);
+      const safeName = String(act.name).replace(/'/g, "\\'");
+      const safeMes = String(act.mes || '').replace(/'/g, "\\'");
       const ev = document.createElement('div');
       ev.className = `timeline-event ${hasCompleted ? 'completed' : 'pending'}`;
-      
-      // Calcular fecha límite sugerida
-      const mesCont = act.mes || "RN";
-      const fechaSug = Utils.calculateScheduledDate(p.fecha_nacimiento, mesCont, act.name);
-      
-      let badgeInfo = `<div class="timeline-badge"></div>`;
-      const safeActName = String(act.name).replace(/'/g, "\\'");
-      const safeMes = String(act.mes || '').replace(/'/g, "\\'");
-      
       ev.innerHTML = `
-        ${badgeInfo}
+        <div class="timeline-badge"></div>
         <div class="timeline-card">
           <div class="event-details">
             <h4>${act.name}</h4>
-            <p>${act.desc}</p>
-            <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">
-              <strong>Mes sugerido:</strong> ${mesCont} | <strong>Fecha Programada:</strong> ${Utils.formatDateToShow(fechaSug)}
-            </p>
-            ${hasCompleted ? `
-              <p style="font-size: 13px; font-weight: 500; margin-top: 6px;">
-                ${isAuto ? `
-                  <span style="color: var(--text-main);">📊 Calculado: </span>
-                  <span class="${Utils.getDaysStatusColor(displayValue, act.mes || "RN", act.name) === 'green' ? 'text-green' : 'text-red'}">${displayValue} días</span>
-                ` : `
-                  <span style="color: var(--secondary);">✅ ${segRealizado.fecha_realizada ? `Realizado el: ${Utils.formatDateToShow(segRealizado.fecha_realizada)}` : 'Registrado'}</span>
-                  ${(segRealizado.valor && segRealizado.actividad.toLowerCase() !== 'nacimiento' && !segRealizado.actividad.toLowerCase().includes('lugar')) ? `| <strong>Valor:</strong> ${segRealizado.valor}` : (segRealizado.valor ? `: ${segRealizado.valor}` : '')}
-                `}
-              </p>
-              ${(segRealizado.observacion && !isAuto) ? `<p style="font-size: 12px; font-style: italic; margin-top: 2px;">"Obs: ${segRealizado.observacion}"</p>` : ''}
-            ` : `
-              <p style="font-size: 13px; color: var(--warning); font-weight: 500; margin-top: 6px;">
-                ⏳ Pendiente ${isAuto ? '(Días de control)' : ''}
-              </p>
+            <p><strong>${act.mes || 'RN'}</strong> | Programada: ${Utils.formatDateToShow(fechaSug)}</p>
+            ${hasCompleted ? (isAuto
+              ? `<p style="margin-top:4px;">📊 Calculado: <span class="${Utils.getDaysStatusColor(displayVal, act.mes || 'RN', act.name) === 'green' ? 'text-green' : 'text-red'}">${displayVal} días</span></p>`
+              : `<p style="margin-top:4px; color:var(--green); font-weight:600;">✅ ${seg.fecha_realizada ? Utils.formatDateToShow(seg.fecha_realizada) : 'Registrado'} ${seg.valor ? `| Valor: <strong>${seg.valor}</strong>` : ''}</p>${seg.observacion ? `<p style="font-style:italic;">"${seg.observacion}"</p>` : ''}`
+            ) : `<p style="margin-top:4px; color:var(--amber); font-weight:600;">⏳ Pendiente ${isAuto ? '(Automático)' : ''}</p>`}
+          </div>
+          <div class="event-actions">
+            ${isAuto ? `<span class="badge badge-muted">Automático</span>` : `
+              <button class="btn btn-primary btn-sm" onclick="App.openControlModal('${safeName}', '${safeMes}', '${fechaSug}')">${hasCompleted ? '✏️ Editar' : '➕ Registrar'}</button>
+              ${hasCompleted ? `<button class="btn btn-danger-soft btn-sm" onclick="App.confirmDeleteCred('${safeName}', '${safeMes}')">🗑️ Eliminar</button>` : ''}
             `}
           </div>
-          <div class="event-actions" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            ${isAuto ? `
-              <span style="font-size: 12px; color: var(--text-muted); font-style: italic; padding: 8px 0;">Automático</span>
-            ` : `
-              <button class="btn btn-primary" style="padding: 8px 16px; font-size: 13px;" onclick="App.openRegisterControlModal('${safeActName}', '${safeMes}', '${fechaSug}', '${segRealizado ? segRealizado.fecha_realizada : ''}', '${segRealizado ? segRealizado.valor : ''}', '${segRealizado ? segRealizado.observacion : ''}')">
-                ${hasCompleted ? '✏️ Editar' : '➕ Registrar'}
-              </button>
-              ${hasCompleted ? `
-                <button class="btn btn-outline" style="padding: 8px 14px; font-size: 13px; color: #dc2626; border-color: #fca5a5; background-color: #fef2f2;" onclick="App.confirmDeleteControlCred('${safeActName}', '${safeMes}')">
-                  🗑️ Eliminar
-                </button>
-              ` : ''}
-            `}
-          </div>
-        </div>
-      `;
+        </div>`;
       listEl.appendChild(ev);
     });
-    
-    container.appendChild(listEl);
+
+    container.innerHTML = shown === 0
+      ? `<div style="text-align:center; padding:26px;">${Svgs.allClear()}<p style="color:var(--green); font-weight:700; margin-top:6px;">¡Todos los controles de ${tab} están completos!</p></div>`
+      : '';
+    if (shown > 0) container.appendChild(listEl);
   },
 
-  // Calcular automáticamente los días para una actividad auto
-  calculateAutoDias(paciente, mesControl, actName, allSeguimientos) {
-    const rawMes = String(mesControl || "").toUpperCase().trim();
+  calculateAutoDias(paciente, mesControl, actName, allSegs) {
+    const rawMes = String(mesControl || '').toUpperCase().trim();
     const cleanMes = Utils.normalizeMesControl(mesControl);
     const cleanAct = Utils.normalizeActName(actName);
-    const birthDate = paciente.fecha_nacimiento;
-    
     let pair = null;
-    
-    if (cleanMes === "RN") {
-      if (cleanAct === "DIAS" && rawMes.includes("VACUNA")) pair = ["HVB", "RN", "FECHA_NACIMIENTO", ""];
-      else if (cleanAct === "DIAS") pair = ["1 CRED", "RN", "FECHA_NACIMIENTO", ""];
-      else if (cleanAct === "DIAS 2") pair = ["2 CRED", "RN", "FECHA_NACIMIENTO", ""];
-      else if (cleanAct === "DIAS 3") pair = ["3 CRED", "RN", "FECHA_NACIMIENTO", ""];
-      else if (cleanAct === "DIAS 5") pair = ["TAMIZAJE NEONATAL", "RN", "FECHA_NACIMIENTO", ""];
-      else if (cleanAct.includes("DIAS")) pair = ["1 CRED", "RN", "FECHA_NACIMIENTO", ""];
-    } else if (cleanMes === "1 MES") {
-      if (cleanAct === "DIAS") pair = ["CRED 1", "1 MES", "FECHA_NACIMIENTO", ""];
-    } else if (cleanMes === "2 MESES") {
-      if (cleanAct === "DIAS 2") pair = ["CRED 2", "2 MESES", "CRED 1", "1 MES"];
-    } else if (cleanMes === "3 MESES") {
-      if (cleanAct === "DIAS 3") pair = ["CRED 3", "3 MESES", "CRED 2", "2 MESES"];
-    } else if (cleanMes === "4 MESES") {
-      if (cleanAct === "DIAS 4") pair = ["CRED 4", "4 MESES", "CRED 3", "3 MESES"];
-    } else if (cleanMes === "5 MESES") {
-      if (cleanAct === "DIAS 5") pair = ["REAJUSTE DE DOSIS PO", "5 MESES", "CRED 4", "4 MESES"];
-    } else if (cleanMes === "6 MESES") {
-      if (cleanAct === "DIAS 6") pair = ["CRED 5", "6 MESES", "REAJUSTE DE DOSIS PO", "5 MESES"];
-    } else if (cleanMes === "7 MESES") {
-      if (cleanAct === "DIAS 7") pair = ["CRED 6", "7 MESES", "CRED 5", "6 MESES"];
-    } else if (cleanMes === "8 MESES") {
-      if (cleanAct === "DIAS 8") pair = ["HIERRO SF 2", "8 MESES", "CRED 6", "7 MESES"];
-    } else if (cleanMes === "9 MESES") {
-      if (cleanAct === "DIAS 9") pair = ["CRED 7", "9 MESES", "HIERRO SF 2", "8 MESES"];
-    } else if (cleanMes === "10 MESES") {
-      if (cleanAct === "DIAS 10") pair = ["HIERRO SF 3", "10 MESES", "CRED 7", "9 MESES"];
-    } else if (cleanMes === "11 MESES") {
-      if (cleanAct === "DIAS 11") pair = ["REAJUSTE DE DOSIS SF3", "11 MESES", "HIERRO SF 3", "10 MESES"];
-    } else if (cleanMes === "12 MESES") {
-      if (cleanAct === "DIAS 1") pair = ["CRED 1", "12 MESES", "REAJUSTE DE DOSIS SF3", "11 MESES"];
-    } else if (cleanMes === "15 MESES") {
-      if (cleanAct === "DIAS 2") pair = ["CRED 2", "15 MESES", "CRED 1", "12 MESES"];
-    } else if (cleanMes === "16 MESES") {
-      if (cleanAct === "DIAS 3") pair = ["HIERRO SF 2", "16 MESES", "CRED 2", "15 MESES"];
-    } else if (cleanMes === "17 MESES") {
-      if (cleanAct === "DIAS 4") pair = ["HIERRO SF 3", "17 MESES", "HIERRO SF 2", "16 MESES"];
-    } else if (cleanMes === "18 MESES") {
-      if (cleanAct === "DIAS 5") pair = ["CRED 3", "18 MESES", "HIERRO SF 3", "17 MESES"];
-    } else if (cleanMes === "19 MESES") {
-      if (cleanAct === "DIAS 6") pair = ["HIERRO SF 5", "19 MESES", "CRED 3", "18 MESES"];
-    } else if (cleanMes === "20 MESES") {
-      if (cleanAct === "DIAS 7") pair = ["4TA SESION ESTIMULACION TEMPRANA", "20 MESES", "HIERRO SF 5", "19 MESES"];
-    } else if (cleanMes === "21 MESES") {
-      if (cleanAct === "DIAS 8") pair = ["CRED 4", "21 MESES", "4TA SESION ESTIMULACION TEMPRANA", "20 MESES"];
-    } else if (cleanMes === "24 MESES") {
-      if (cleanAct === "DIAS 1") pair = ["CRED 1", "24 MESES", "CRED 4", "21 MESES"];
-    } else if (cleanMes === "25 MESES") {
-      if (cleanAct === "DIAS 2") pair = ["HIERRO SF 2", "25 MESES", "CRED 1", "24 MESES"];
-    } else if (cleanMes === "26 MESES") {
-      if (cleanAct === "DIAS 3") pair = ["HIERRO SF 3", "26 MESES", "HIERRO SF 2", "25 MESES"];
-    } else if (cleanMes === "27 MESES") {
-      if (cleanAct === "DIAS 4") pair = ["HIERRO SF4", "27 MESES", "HIERRO SF 3", "26 MESES"];
-    } else if (cleanMes === "28 MESES") {
-      if (cleanAct === "DIAS 5") pair = ["HIERRO SF5", "28 MESES", "HIERRO SF4", "27 MESES"];
-    } else if (cleanMes === "29 MESES") {
-      if (cleanAct === "DIAS 6") pair = ["HIERRO SF6", "29 MESES", "HIERRO SF5", "28 MESES"];
-    } else if (cleanMes === "30 MESES") {
-      if (cleanAct === "DIAS 7") pair = ["CRED 2", "30 MESES", "HIERRO SF6", "29 MESES"];
-    } else if (cleanMes === "36 MESES") {
-      if (cleanAct === "DIAS 1") pair = ["CRED 1", "36 MESES", "CRED 2", "30 MESES"];
-    } else if (cleanMes === "37 MESES") {
-      if (cleanAct === "DIAS 2") pair = ["HIERRO SF2", "37 MESES", "CRED 1", "36 MESES"];
-    } else if (cleanMes === "38 MESES") {
-      if (cleanAct === "DIAS 3") pair = ["HIERRO SF3", "38 MESES", "HIERRO SF2", "37 MESES"];
-    } else if (cleanMes === "39 MESES") {
-      if (cleanAct === "DIAS 4") pair = ["DOSAJE HB C1", "39 MESES", "HIERRO SF3", "38 MESES"];
-    } else if (cleanMes === "42 MESES") {
-      if (cleanAct === "DIAS 5") pair = ["CRED 2", "42 MESES", "DOSAJE HB C1", "39 MESES"];
-    } else if (cleanMes === "48 MESES") {
-      if (cleanAct === "DIAS 1") pair = ["CRED 1", "48 MESES", "CRED 2", "42 MESES"];
-    } else if (cleanMes === "49 MESES") {
-      if (cleanAct === "DIAS 2") pair = ["HIERRO SF2", "49 MESES", "CRED 1", "48 MESES"];
-    } else if (cleanMes === "50 MESES") {
-      if (cleanAct === "DIAS 3") pair = ["HIERRO SF3", "50 MESES", "HIERRO SF2", "49 MESES"];
-    } else if (cleanMes === "51 MESES") {
-      if (cleanAct === "DIAS 4") pair = ["DOSAJE HB C1", "51 MESES", "HIERRO SF3", "50 MESES"];
-    } else if (cleanMes === "54 MESES") {
-      if (cleanAct === "DIAS 5") pair = ["CRED 2", "54 MESES", "DOSAJE HB C1", "51 MESES"];
+
+    if (cleanMes === 'RN') {
+      if (cleanAct === 'DIAS' && rawMes.includes('VACUNA')) pair = ['HVB', 'RN', 'FECHA_NACIMIENTO', ''];
+      else if (cleanAct === 'DIAS') pair = ['1 CRED', 'RN', 'FECHA_NACIMIENTO', ''];
+      else if (cleanAct === 'DIAS 2') pair = ['2 CRED', 'RN', 'FECHA_NACIMIENTO', ''];
+      else if (cleanAct === 'DIAS 3') pair = ['3 CRED', 'RN', 'FECHA_NACIMIENTO', ''];
+      else if (cleanAct === 'DIAS 5') pair = ['TAMIZAJE NEONATAL', 'RN', 'FECHA_NACIMIENTO', ''];
+    } else if (cleanMes === '1 MES' && cleanAct === 'DIAS') pair = ['CRED 1', '1 MES', 'FECHA_NACIMIENTO', ''];
+    else if (cleanMes === '2 MESES' && cleanAct === 'DIAS 2') pair = ['CRED 2', '2 MESES', 'CRED 1', '1 MES'];
+    else if (cleanMes === '3 MESES' && cleanAct === 'DIAS 3') pair = ['CRED 3', '3 MESES', 'CRED 2', '2 MESES'];
+    else if (cleanMes === '4 MESES' && cleanAct === 'DIAS 4') pair = ['CRED 4', '4 MESES', 'CRED 3', '3 MESES'];
+    else if (cleanMes === '5 MESES' && cleanAct === 'DIAS 5') pair = ['REAJUSTE DE DOSIS PO', '5 MESES', 'CRED 4', '4 MESES'];
+    else if (cleanMes === '6 MESES' && cleanAct === 'DIAS 6') pair = ['CRED 5', '6 MESES', 'REAJUSTE DE DOSIS PO', '5 MESES'];
+    else if (cleanMes === '7 MESES' && cleanAct === 'DIAS 7') pair = ['CRED 6', '7 MESES', 'CRED 5', '6 MESES'];
+    else if (cleanMes === '8 MESES' && cleanAct === 'DIAS 8') pair = ['HIERRO SF 2', '8 MESES', 'CRED 6', '7 MESES'];
+    else if (cleanMes === '9 MESES' && cleanAct === 'DIAS 9') pair = ['CRED 7', '9 MESES', 'HIERRO SF 2', '8 MESES'];
+    else if (cleanMes === '10 MESES' && cleanAct === 'DIAS 10') pair = ['HIERRO SF 3', '10 MESES', 'CRED 7', '9 MESES'];
+    else if (cleanMes === '11 MESES' && cleanAct === 'DIAS 11') pair = ['REAJUSTE DE DOSIS SF3', '11 MESES', 'HIERRO SF 3', '10 MESES'];
+    else if (cleanMes === '12 MESES' && cleanAct === 'DIAS 1') pair = ['CRED 1', '12 MESES', 'REAJUSTE DE DOSIS SF3', '11 MESES'];
+    else if (cleanMes === '15 MESES' && cleanAct === 'DIAS 2') pair = ['CRED 2', '15 MESES', 'CRED 1', '12 MESES'];
+    else if (cleanMes === '16 MESES' && cleanAct === 'DIAS 3') pair = ['HIERRO SF 2', '16 MESES', 'CRED 2', '15 MESES'];
+    else if (cleanMes === '17 MESES' && cleanAct === 'DIAS 4') pair = ['HIERRO SF 3', '17 MESES', 'HIERRO SF 2', '16 MESES'];
+    else if (cleanMes === '18 MESES' && cleanAct === 'DIAS 5') pair = ['CRED 3', '18 MESES', 'HIERRO SF 3', '17 MESES'];
+    else if (cleanMes === '19 MESES' && cleanAct === 'DIAS 6') pair = ['HIERRO SF 5', '19 MESES', 'CRED 3', '18 MESES'];
+    else if (cleanMes === '20 MESES' && cleanAct === 'DIAS 7') pair = ['4TA SESION ESTIMULACION TEMPRANA', '20 MESES', 'HIERRO SF 5', '19 MESES'];
+    else if (cleanMes === '21 MESES' && cleanAct === 'DIAS 8') pair = ['CRED 4', '21 MESES', '4TA SESION ESTIMULACION TEMPRANA', '20 MESES'];
+    else if (cleanMes === '24 MESES' && cleanAct === 'DIAS 1') pair = ['CRED 1', '24 MESES', 'CRED 4', '21 MESES'];
+    else if (cleanMes === '25 MESES' && cleanAct === 'DIAS 2') pair = ['HIERRO SF 2', '25 MESES', 'CRED 1', '24 MESES'];
+    else if (cleanMes === '26 MESES' && cleanAct === 'DIAS 3') pair = ['HIERRO SF 3', '26 MESES', 'HIERRO SF 2', '25 MESES'];
+    else if (cleanMes === '27 MESES' && cleanAct === 'DIAS 4') pair = ['HIERRO SF4', '27 MESES', 'HIERRO SF 3', '26 MESES'];
+    else if (cleanMes === '28 MESES' && cleanAct === 'DIAS 5') pair = ['HIERRO SF5', '28 MESES', 'HIERRO SF4', '27 MESES'];
+    else if (cleanMes === '29 MESES' && cleanAct === 'DIAS 6') pair = ['HIERRO SF6', '29 MESES', 'HIERRO SF5', '28 MESES'];
+    else if (cleanMes === '30 MESES' && cleanAct === 'DIAS 7') pair = ['CRED 2', '30 MESES', 'HIERRO SF6', '29 MESES'];
+    else if (cleanMes === '36 MESES' && cleanAct === 'DIAS 1') pair = ['CRED 1', '36 MESES', 'CRED 2', '30 MESES'];
+    else if (cleanMes === '37 MESES' && cleanAct === 'DIAS 2') pair = ['HIERRO SF2', '37 MESES', 'CRED 1', '36 MESES'];
+    else if (cleanMes === '38 MESES' && cleanAct === 'DIAS 3') pair = ['HIERRO SF3', '38 MESES', 'HIERRO SF2', '37 MESES'];
+    else if (cleanMes === '39 MESES' && cleanAct === 'DIAS 4') pair = ['DOSAJE HB C1', '39 MESES', 'HIERRO SF3', '38 MESES'];
+    else if (cleanMes === '42 MESES' && cleanAct === 'DIAS 5') pair = ['CRED 2', '42 MESES', 'DOSAJE HB C1', '39 MESES'];
+    else if (cleanMes === '48 MESES' && cleanAct === 'DIAS 1') pair = ['CRED 1', '48 MESES', 'CRED 2', '42 MESES'];
+    else if (cleanMes === '49 MESES' && cleanAct === 'DIAS 2') pair = ['HIERRO SF2', '49 MESES', 'CRED 1', '48 MESES'];
+    else if (cleanMes === '50 MESES' && cleanAct === 'DIAS 3') pair = ['HIERRO SF3', '50 MESES', 'HIERRO SF2', '49 MESES'];
+    else if (cleanMes === '51 MESES' && cleanAct === 'DIAS 4') pair = ['DOSAJE HB C1', '51 MESES', 'HIERRO SF3', '50 MESES'];
+    else if (cleanMes === '54 MESES' && cleanAct === 'DIAS 5') pair = ['CRED 2', '54 MESES', 'DOSAJE HB C1', '51 MESES'];
+
+    if (!pair) return '';
+    const [a1, m1, a2, m2] = pair;
+    let s1 = allSegs.find(s => Utils.normalizeActName(s.actividad) === Utils.normalizeActName(a1) && Utils.normalizeMesControl(s.mes_control) === Utils.normalizeMesControl(m1));
+    if (!s1 && Utils.normalizeActName(a1) === 'TAMIZAJE NEONATAL') {
+      s1 = allSegs.find(s => Utils.normalizeActName(s.actividad) === 'TAMIZAJE NEONATAL PRIMERA' && Utils.normalizeMesControl(s.mes_control) === 'RN');
     }
-    
-    if (!pair) return "";
-    
-    const [actAct, mesAct, actPrev, mesPrev] = pair;
-    
-    let segAct = allSeguimientos.find(s => 
-      Utils.normalizeActName(s.actividad) === Utils.normalizeActName(actAct) && 
-      Utils.normalizeMesControl(s.mes_control) === Utils.normalizeMesControl(mesAct)
-    );
-    if (!segAct && Utils.normalizeActName(actAct) === "TAMIZAJE NEONATAL") {
-      segAct = allSeguimientos.find(s => 
-        Utils.normalizeActName(s.actividad) === "TAMIZAJE NEONATAL PRIMERA" && 
-        Utils.normalizeMesControl(s.mes_control) === Utils.normalizeMesControl(mesAct)
-      );
-    }
-    const dateAct = segAct ? segAct.fecha_realizada : "";
-    
-    let datePrev = "";
-    if (actPrev === "FECHA_NACIMIENTO") {
-      datePrev = birthDate;
-    } else {
-      const segPrev = allSeguimientos.find(s => 
-        Utils.normalizeActName(s.actividad) === Utils.normalizeActName(actPrev) && 
-        Utils.normalizeMesControl(s.mes_control) === Utils.normalizeMesControl(mesPrev)
-      );
-      datePrev = segPrev ? segPrev.fecha_realizada : "";
-    }
-    
-    if (dateAct && datePrev) {
-      return Utils.daysBetween(datePrev, dateAct);
-    }
-    return "";
+    const d1 = s1?.fecha_realizada || '';
+    const d2 = a2 === 'FECHA_NACIMIENTO'
+      ? paciente.fecha_nacimiento
+      : (allSegs.find(s => Utils.normalizeActName(s.actividad) === Utils.normalizeActName(a2) && Utils.normalizeMesControl(s.mes_control) === Utils.normalizeMesControl(m2))?.fecha_realizada || '');
+    return d1 && d2 ? Utils.daysBetween(d2, d1) : '';
   },
 
-  // Buscar definición de una actividad en el catálogo para adaptar el modal dinámicamente
-  getActivityDef(paciente, mesControl, actividadName) {
-    const catalog = paciente.tipo_seguimiento === 'bpn' ? this.credPrematurosActividades : this.credTerminoActividades;
-    const targetAct = Utils.normalizeActName(actividadName);
-    const targetMes = Utils.normalizeMesControl(mesControl || 'RN');
-    for (const tab of Object.keys(catalog)) {
-      const found = (catalog[tab] || []).find(a =>
-        Utils.normalizeActName(a.name) === targetAct &&
-        Utils.normalizeMesControl(a.mes || 'RN') === targetMes
-      );
+  getActivityDef(mesControl, actName) {
+    const cat = this.selectedPaciente.tipo_seguimiento === 'bpn' ? CredCatalog.bpn : CredCatalog.termino;
+    const nAct = Utils.normalizeActName(actName);
+    const nMes = Utils.normalizeMesControl(mesControl || 'RN');
+    for (const tab of Object.keys(cat)) {
+      const found = (cat[tab] || []).find(a => Utils.normalizeActName(a.name) === nAct && Utils.normalizeMesControl(a.mes || 'RN') === nMes);
       if (found) return found;
     }
-    return { name: actividadName, type: 'date', mes: mesControl };
+    return { name: actName, type: 'date', mes: mesControl };
   },
 
-  // ABRIR MODAL REGISTRO CONTROL CRED
-  openRegisterControlModal(actividadName, mesControl, fechaProgramada, fechaRealizada = '', valor = '', observacion = '') {
-    const actDef = this.getActivityDef(this.selectedPaciente, mesControl, actividadName);
-    const actType = actDef.type || 'date';
+  openControlModal(actName, mes, fechaProg) {
+    const def = this.getActivityDef(mes, actName);
+    const seg = this.selectedPacienteCred.find(s => Utils.normalizeActName(s.actividad) === Utils.normalizeActName(actName) && Utils.normalizeMesControl(s.mes_control) === Utils.normalizeMesControl(mes));
+    document.getElementById('modal-actividad-title').innerText = actName;
+    document.getElementById('modal-mes-control').value = mes;
+    document.getElementById('modal-fecha-prog').value = fechaProg || '';
+    document.getElementById('modal-act-type').value = def.type || 'date';
+    document.getElementById('modal-obs').value = seg?.observacion || '';
 
-    document.getElementById('modal-actividad-title').innerText = actividadName;
-    document.getElementById('modal-mes-control').value = mesControl;
-    document.getElementById('modal-fecha-prog').value = fechaProgramada;
-    document.getElementById('modal-act-type').value = actType;
-    document.getElementById('modal-obs').value = observacion;
+    const fLbl = document.getElementById('modal-fecha-real-label');
+    const fInp = document.getElementById('modal-fecha-real');
+    const selGrp = document.getElementById('modal-valor-select-group');
+    const selInp = document.getElementById('modal-valor-select');
+    const txtGrp = document.getElementById('modal-valor-text-group');
+    const txtLbl = document.getElementById('modal-valor-label');
+    const txtInp = document.getElementById('modal-valor');
 
-    const fechaLabel = document.getElementById('modal-fecha-real-label');
-    const fechaInput = document.getElementById('modal-fecha-real');
-    const selectGroup = document.getElementById('modal-valor-select-group');
-    const selectInput = document.getElementById('modal-valor-select');
-    const textGroup = document.getElementById('modal-valor-text-group');
-    const textLabel = document.getElementById('modal-valor-label');
-    const textInput = document.getElementById('modal-valor');
-
-    if (actType === 'select') {
-      fechaLabel.innerText = 'Fecha de Realización (Opcional)';
-      fechaInput.value = fechaRealizada ? Utils.formatDateToInput(fechaRealizada) : '';
-      selectGroup.style.display = 'flex';
-      textGroup.style.display = 'none';
-      const opts = actDef.options || ['NO', 'SI', 'OBSERVADO'];
-      selectInput.innerHTML = '<option value="">Seleccione...</option>' + opts.map(o => `<option value="${o}">${o}</option>`).join('');
-      selectInput.value = valor ? String(valor).toUpperCase().trim() : '';
-    } else if (actType === 'text') {
-      fechaLabel.innerText = 'Fecha (Opcional)';
-      fechaInput.value = fechaRealizada ? Utils.formatDateToInput(fechaRealizada) : '';
-      selectGroup.style.display = 'none';
-      textGroup.style.display = 'flex';
-      textLabel.innerText = 'Lugar / Descripción *';
-      textInput.placeholder = 'Ej: H. REGIONAL, CS. SAN SEBASTIAN';
-      textInput.value = valor || '';
+    if (def.type === 'select') {
+      fLbl.innerText = 'Fecha (Opcional)';
+      fInp.value = seg?.fecha_realizada ? Utils.formatDateToInput(seg.fecha_realizada) : '';
+      selGrp.style.display = 'flex';
+      txtGrp.style.display = 'none';
+      const opts = def.options || ['NO', 'SI', 'OBSERVADO'];
+      selInp.innerHTML = '<option value="">Seleccione...</option>' + opts.map(o => `<option value="${o}">${o}</option>`).join('');
+      selInp.value = seg?.valor ? String(seg.valor).toUpperCase().trim() : '';
+    } else if (def.type === 'text') {
+      fLbl.innerText = 'Fecha (Opcional)';
+      fInp.value = seg?.fecha_realizada ? Utils.formatDateToInput(seg.fecha_realizada) : '';
+      selGrp.style.display = 'none';
+      txtGrp.style.display = 'flex';
+      txtLbl.innerText = 'Lugar / Descripción *';
+      txtInp.value = seg?.valor || '';
     } else {
-      fechaLabel.innerText = 'Fecha de Realización *';
-      fechaInput.value = fechaRealizada ? Utils.formatDateToInput(fechaRealizada) : Utils.formatDateToInput(new Date().toISOString());
-      selectGroup.style.display = 'none';
-      textGroup.style.display = 'flex';
-      textLabel.innerText = 'Valor / Nota (Opcional: TA / PR / Resultado)';
-      textInput.placeholder = 'Ej: TA, PR, Hb 11.5';
-      textInput.value = valor || '';
+      fLbl.innerText = 'Fecha de Realización *';
+      fInp.value = seg?.fecha_realizada ? Utils.formatDateToInput(seg.fecha_realizada) : Utils.formatDateToInput(new Date().toISOString());
+      selGrp.style.display = 'none';
+      txtGrp.style.display = 'flex';
+      txtLbl.innerText = 'Valor / Nota (Opcional)';
+      txtInp.value = seg?.valor || '';
     }
-    
     document.getElementById('control-dialog').classList.add('active');
   },
 
-  // GUARDAR CONTROL DESDE EL MODAL
-  saveControlCredFromModal() {
+  async saveControlCredModal() {
     const actName = document.getElementById('modal-actividad-title').innerText;
     const mes = document.getElementById('modal-mes-control').value;
     const fechaProg = document.getElementById('modal-fecha-prog').value;
-    const actType = document.getElementById('modal-act-type').value || 'date';
+    const actType = document.getElementById('modal-act-type').value;
     const fechaReal = document.getElementById('modal-fecha-real').value;
-    const valor = actType === 'select'
-      ? document.getElementById('modal-valor-select').value
-      : document.getElementById('modal-valor').value.trim();
+    const valor = actType === 'select' ? document.getElementById('modal-valor-select').value : document.getElementById('modal-valor').value.trim();
     const obs = document.getElementById('modal-obs').value;
-    
-    if (actType === 'date' && !fechaReal) {
-      Utils.showAlert("Fecha Requerida", "Por favor indica la fecha de realización", "warning");
-      return;
-    }
-    if (actType === 'select' && !valor) {
-      Utils.showAlert("Resultado Requerido", "Por favor selecciona una opción (NO / SI / OBSERVADO)", "warning");
-      return;
-    }
-    if (actType === 'text' && !valor && !fechaReal) {
-      Utils.showAlert("Dato Requerido", "Por favor ingresa el lugar o descripción", "warning");
-      return;
-    }
-    
-    const seguimiento = {
-      dni_paciente: this.selectedPaciente.id,
-      mes_control: mes,
-      actividad: actName,
-      fecha_programada: fechaProg,
-      fecha_realizada: fechaReal,
-      valor: valor,
-      observacion: obs
-    };
-    
-    Api.saveSeguimientoCredLocal(seguimiento);
 
-    // Guardar también cualquier actividad auto-días asociada a este mes/control
-    const catalog = this.selectedPaciente.tipo_seguimiento === 'bpn' ? this.credPrematurosActividades : this.credTerminoActividades;
-    const currentTabActs = catalog[this.activeTimelineTab] || [];
-    currentTabActs.forEach(act => {
-      if (act.type === "auto" && Utils.normalizeMesControl(act.mes || "RN") === Utils.normalizeMesControl(mes)) {
-        const updatedSeguimientos = Api.getSeguimientoCredByPaciente(this.selectedPaciente.id);
-        const diasVal = this.calculateAutoDias(this.selectedPaciente, act.mes || "RN", act.name, updatedSeguimientos);
-        
-        if (diasVal !== "") {
-          const autoSeguimiento = {
-            dni_paciente: this.selectedPaciente.id,
-            mes_control: act.mes || "RN",
-            actividad: act.name,
-            fecha_programada: "",
-            fecha_realizada: "",
-            valor: diasVal,
-            observacion: "Calculado automáticamente"
-          };
-          Api.saveSeguimientoCredLocal(autoSeguimiento);
-        }
-      }
-    });
+    if (actType === 'date' && !fechaReal) { Utils.showAlert('Fecha requerida', 'Indica la fecha de realización.', 'warning'); return; }
+    if (actType === 'select' && !valor) { Utils.showAlert('Resultado requerido', 'Selecciona una opción.', 'warning'); return; }
+    if (actType === 'text' && !valor && !fechaReal) { Utils.showAlert('Dato requerido', 'Ingresa un lugar o fecha.', 'warning'); return; }
 
-    document.getElementById('control-dialog').classList.remove('active');
-    Utils.showToast("¡Control guardado correctamente!", "success");
-    
-    // Recargar timeline
-    this.renderTimelineCred(this.activeTimelineTab);
-  },
-
-  // Solicitar contraseña de autorización antes de eliminar una atención
-  async promptDeletePassword(itemLabel) {
-    if (window.Swal) {
-      const { value: password, isConfirmed } = await Swal.fire({
-        title: 'Eliminar Atención',
-        html: `Estás por eliminar el registro:<br><strong>${itemLabel}</strong><br><br>Ingresa la contraseña de autorización:`,
-        input: 'password',
-        inputPlaceholder: 'Contraseña',
-        inputAttributes: {
-          autocapitalize: 'off',
-          autocorrect: 'off'
-        },
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonText: '🗑️ Eliminar',
-        cancelButtonText: 'Cancelar',
-        confirmButtonColor: '#dc2626',
-        cancelButtonColor: '#64748b'
+    try {
+      await SupaApi.upsertSeguimientoCred({
+        dni_paciente: this.selectedPaciente.id,
+        mes_control: mes,
+        actividad: actName,
+        fecha_programada: fechaProg,
+        fecha_realizada: fechaReal,
+        valor,
+        observacion: obs
       });
-
-      if (!isConfirmed) return false;
-      if (password !== Api.getDeletePassword()) {
-        Utils.showAlert("Contraseña Incorrecta", "La contraseña ingresada no es válida. No se eliminó la atención.", "error");
-        return false;
-      }
-      return true;
-    } else {
-      const pwd = prompt(`Ingresa la contraseña para eliminar "${itemLabel}":`);
-      if (pwd === null) return false;
-      if (pwd !== Api.getDeletePassword()) {
-        alert("Contraseña incorrecta. No se eliminó la atención.");
-        return false;
-      }
-      return true;
+      document.getElementById('control-dialog').classList.remove('active');
+      this.selectedPacienteCred = await SupaApi.fetchSeguimientoCredByPaciente(this.selectedPaciente.id);
+      this.renderCredTabs();
+      this.renderTimelineCred(this.activeTimelineTab);
+      this.reloadData();
+      Utils.showToast('Guardado en Supabase (<200ms)', 'success');
+    } catch (err) {
+      Utils.showAlert('Error al guardar', err.message, 'error');
     }
   },
 
-  // Confirmar y eliminar una atención CRED
-  async confirmDeleteControlCred(actividadName, mesControl) {
-    const authorized = await this.promptDeletePassword(actividadName);
-    if (!authorized) return;
-
+  // ==================== REGISTRO RÁPIDO EN LOTE ====================
+  openBatchCredModal() {
     const p = this.selectedPaciente;
-    Api.deleteSeguimientoCredLocal(p.id, mesControl, actividadName);
+    if (!p) return;
+    const cat = p.tipo_seguimiento === 'bpn' ? CredCatalog.bpn : CredCatalog.termino;
+    const acts = (cat[this.activeTimelineTab] || []).filter(a => a.type !== 'auto' && !Utils.isAutoDaysActivity(a.name));
+    const meses = [...new Set(acts.map(a => a.mes || 'RN'))];
 
-    // Recalcular o limpiar actividades auto-días del mismo mes
-    const catalog = p.tipo_seguimiento === 'bpn' ? this.credPrematurosActividades : this.credTerminoActividades;
-    const currentTabActs = catalog[this.activeTimelineTab] || [];
-    currentTabActs.forEach(act => {
-      if (act.type === "auto" && Utils.normalizeMesControl(act.mes || "RN") === Utils.normalizeMesControl(mesControl)) {
-        const updatedSeguimientos = Api.getSeguimientoCredByPaciente(p.id);
-        const diasVal = this.calculateAutoDias(p, act.mes || "RN", act.name, updatedSeguimientos);
-        if (diasVal === "") {
-          Api.deleteSeguimientoCredLocal(p.id, act.mes || "RN", act.name);
-        }
-      }
-    });
-
-    Utils.showToast("Atención eliminada correctamente", "success");
-    this.renderTimelineCred(this.activeTimelineTab);
-    this.updateDashboardStats();
+    document.getElementById('batch-tab-title').innerText = this.activeTimelineTab;
+    document.getElementById('batch-fecha-input').value = Utils.formatDateToInput(new Date().toISOString());
+    document.getElementById('batch-mes-select').innerHTML = meses.map(m => `<option value="${m}">${m}</option>`).join('');
+    this.renderBatchItems();
+    document.getElementById('batch-cred-dialog').classList.add('active');
   },
 
-  // INICIALIZAR VISTA ANEMIA
-  initSeguimientoAnemiaView() {
-    const urlParams = new URLSearchParams(window.location.hash.split('?')[1] || '');
-    const dni = urlParams.get('dni');
+  renderBatchItems() {
+    const p = this.selectedPaciente;
+    const mesSel = document.getElementById('batch-mes-select').value;
+    const cat = p.tipo_seguimiento === 'bpn' ? CredCatalog.bpn : CredCatalog.termino;
+    const acts = (cat[this.activeTimelineTab] || []).filter(a => a.type !== 'auto' && !Utils.isAutoDaysActivity(a.name) && (a.mes || 'RN') === mesSel);
+
+    const wrap = document.getElementById('batch-items-list');
+    wrap.innerHTML = acts.map((act, idx) => {
+      const done = this.selectedPacienteCred.some(s =>
+        Utils.normalizeActName(s.actividad) === Utils.normalizeActName(act.name) &&
+        Utils.normalizeMesControl(s.mes_control) === Utils.normalizeMesControl(act.mes || 'RN') &&
+        (s.fecha_realizada || s.valor)
+      );
+      let extra = '';
+      if (act.type === 'select') {
+        const opts = act.options || ['NO', 'SI', 'OBSERVADO'];
+        extra = `<select data-batch-val="${idx}">${opts.map(o => `<option value="${o}">${o}</option>`).join('')}</select>`;
+      } else if (act.type === 'text') {
+        extra = `<input type="text" data-batch-val="${idx}" placeholder="Lugar / Descripción">`;
+      }
+      return `
+        <div class="batch-item ${!done ? 'checked' : ''}" data-batch-row="${idx}">
+          <label class="batch-item-left">
+            <input type="checkbox" data-batch-chk="${idx}" data-act="${act.name.replace(/"/g, '&quot;')}" data-mes="${act.mes || 'RN'}" data-type="${act.type || 'date'}" ${!done ? 'checked' : ''} onchange="this.closest('.batch-item').classList.toggle('checked', this.checked)">
+            <div>
+              <div class="batch-item-title">${act.name}</div>
+              <div class="batch-item-sub">${done ? '✅ Ya registrado (marcar para actualizar)' : '⏳ Pendiente'}</div>
+            </div>
+          </label>
+          ${extra ? `<div class="batch-item-extra">${extra}</div>` : ''}
+        </div>`;
+    }).join('');
+  },
+
+  async saveBatchCred() {
+    const fecha = document.getElementById('batch-fecha-input').value;
+    if (!fecha) { Utils.showAlert('Fecha requerida', 'Selecciona la fecha de atención.', 'warning'); return; }
+
+    const checks = document.querySelectorAll('#batch-items-list input[data-batch-chk]:checked');
+    if (checks.length === 0) { Utils.showAlert('Sin selección', 'Marca al menos una actividad.', 'info'); return; }
+
+    const items = [];
+    checks.forEach(chk => {
+      const idx = chk.getAttribute('data-batch-chk');
+      const valEl = document.querySelector(`#batch-items-list [data-batch-val="${idx}"]`);
+      const type = chk.getAttribute('data-type');
+      items.push({
+        dni_paciente: this.selectedPaciente.id,
+        mes_control: chk.getAttribute('data-mes'),
+        actividad: chk.getAttribute('data-act'),
+        fecha_realizada: fecha,
+        valor: valEl ? valEl.value.trim() : '',
+        observacion: 'Registro rápido en lote'
+      });
+    });
+
+    try {
+      await SupaApi.upsertSeguimientoCred(items);
+      document.getElementById('batch-cred-dialog').classList.remove('active');
+      this.selectedPacienteCred = await SupaApi.fetchSeguimientoCredByPaciente(this.selectedPaciente.id);
+      this.renderCredTabs();
+      this.renderTimelineCred(this.activeTimelineTab);
+      this.reloadData();
+      Utils.showToast(`⚡ ${items.length} controles guardados en 1 clic`, 'success');
+    } catch (err) {
+      Utils.showAlert('Error en lote', err.message, 'error');
+    }
+  },
+
+  // ==================== ELIMINACIÓN CON CONTRASEÑA ====================
+  async askDeletePassword(label) {
+    const expected = SupaApi.getDeletePassword();
+    const { value: pwd, isConfirmed } = await Swal.fire({
+      title: 'Eliminar Atención',
+      html: `Vas a borrar: <strong>${label}</strong><br><br>Ingresa la contraseña de tu establecimiento:`,
+      input: 'password',
+      inputPlaceholder: 'Contraseña',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: '🗑️ Eliminar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#e11d48'
+    });
+    if (!isConfirmed) return false;
+    if (pwd !== expected) {
+      Utils.showAlert('Contraseña Incorrecta', 'No se eliminó la atención.', 'error');
+      return false;
+    }
+    return true;
+  },
+
+  async confirmDeleteCred(actName, mes) {
+    if (!await this.askDeletePassword(actName)) return;
+    try {
+      await SupaApi.deleteSeguimientoCred(this.selectedPaciente.id, mes, actName);
+      this.selectedPacienteCred = await SupaApi.fetchSeguimientoCredByPaciente(this.selectedPaciente.id);
+      this.renderCredTabs();
+      this.renderTimelineCred(this.activeTimelineTab);
+      this.reloadData();
+      Utils.showToast('Atención eliminada y registrada en Auditoría', 'success');
+    } catch (err) {
+      Utils.showAlert('Error al eliminar', err.message, 'error');
+    }
+  },
+
+  // ==================== SEGUIMIENTO ANEMIA + GRÁFICO Hb ====================
+  async openSeguimientoAnemiaView(dni) {
     if (dni) {
-      this.selectedPaciente = Api.getPacienteById(dni);
+      this.selectedPaciente = this.pacientes.find(p => String(p.id) === String(dni)) || null;
     }
-    if (!this.selectedPaciente) {
-      window.location.hash = "#dashboard";
-      return;
-    }
-    
-    const p = this.selectedPaciente;
-    const ageInfo = Utils.calculateExactAge(p.fecha_nacimiento);
-    
-    document.getElementById('anemia-paciente-info').innerHTML = `
-      <div style="background-color: var(--accent-light); padding: 20px; border-radius: var(--radius-md); border-left: 5px solid var(--accent); margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap;">
-        <div>
-          <h2 style="color: var(--accent-hover); font-size: 20px; font-weight: 700;">🩸 Seguimiento de Anemia: ${p.nombres}</h2>
-          <p style="margin-top: 6px; font-size: 14px; color: var(--text-main);">
-            <strong>DNI/CNV:</strong> ${p.id} | 
-            <strong>HC:</strong> ${p.hc} | 
-            <strong>F. Nacimiento:</strong> ${Utils.formatDateToShow(p.fecha_nacimiento)} | 
-            <strong>Edad Actual:</strong> ${ageInfo.text}
-          </p>
-        </div>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <button class="btn btn-outline" style="border-color: var(--accent); color: var(--accent); padding: 8px 16px; font-size: 14px;" onclick="window.print()">🖨️ Imprimir Ficha</button>
-          <button class="btn btn-outline" style="border-color: var(--accent); color: var(--accent); padding: 8px 16px; font-size: 14px;" onclick="App.openEditPacienteModal('${p.id}')">✏️ Editar Datos</button>
-        </div>
-      </div>
-    `;
-    
-    // Renderizar tabs para Anemia (Tratamiento / Suplementación / Repetitivo)
-    const tabContainer = document.getElementById('anemia-tabs');
-    tabContainer.innerHTML = `
-      <button class="tab-btn active" onclick="App.changeAnemiaTab('TRATAMIENTO DE ANEMIA')">Tratamiento de Anemia</button>
-      <button class="tab-btn" onclick="App.changeAnemiaTab('SUPLEMENTACION PREVENTIVA')">Suplementación Preventiva (Post-Recuperación)</button>
-    `;
-    
+    if (!this.selectedPaciente) { window.location.hash = '#dashboard'; return; }
+
+    this.selectedPacienteAnemia = await SupaApi.fetchSeguimientoAnemiaByPaciente(this.selectedPaciente.id);
     this.openAnemiaCiclos.clear();
-    this.renderTimelineAnemia('TRATAMIENTO DE ANEMIA');
+    const p = this.selectedPaciente;
+    const age = Utils.calculateExactAge(p.fecha_nacimiento);
+
+    document.getElementById('anemia-paciente-info').innerHTML = `
+      <div class="patient-banner anemia">
+        <div>
+          <h2>🩸 ${p.nombres}</h2>
+          <div class="patient-meta">
+            <span><strong>DNI/CNV:</strong> ${p.id}</span>
+            <span><strong>HC:</strong> ${p.hc}</span>
+            <span><strong>Edad:</strong> ${age.text}</span>
+          </div>
+        </div>
+        <div class="header-btn-group">
+          <button class="btn btn-soft btn-sm" onclick="window.location.hash='#seguimiento-cred?dni=${encodeURIComponent(p.id)}'">📈 CRED</button>
+          <button class="btn btn-outline btn-sm" onclick="window.print()">🖨️ Imprimir</button>
+        </div>
+      </div>`;
+
+    document.getElementById('anemia-tabs').innerHTML = `
+      <button class="tab-btn active" onclick="App.activeAnemiaFase='TRATAMIENTO DE ANEMIA'; App.syncAnemiaTabs(); App.renderTimelineAnemia();">Tratamiento de Anemia</button>
+      <button class="tab-btn" onclick="App.activeAnemiaFase='SUPLEMENTACION PREVENTIVA'; App.syncAnemiaTabs(); App.renderTimelineAnemia();">Suplementación Preventiva</button>`;
+    this.activeAnemiaFase = 'TRATAMIENTO DE ANEMIA';
+    this.renderHbChart();
+    this.renderTimelineAnemia();
   },
 
-  changeAnemiaTab(fase) {
-    document.querySelectorAll('#anemia-tabs .tab-btn').forEach(btn => {
-      if (btn.innerText.toUpperCase().includes(fase.split(' ')[0])) {
-        btn.classList.add('active');
-      } else {
-        btn.classList.remove('active');
-      }
+  syncAnemiaTabs() {
+    document.querySelectorAll('#anemia-tabs .tab-btn').forEach(b => {
+      b.classList.toggle('active', b.innerText.toUpperCase().includes(this.activeAnemiaFase.split(' ')[0]));
     });
-    this.renderTimelineAnemia(fase);
   },
 
-  // RENDERIZAR TIMELINE ANEMIA (Acordeones colapsables con indicador de avance)
-  openAnemiaCiclos: new Set(),
+  renderHbChart() {
+    const card = document.getElementById('hb-chart-card');
+    const hbPoints = this.selectedPacienteAnemia
+      .filter(s => String(s.actividad || '').includes('DOSAJE HB') && s.valor)
+      .map(s => {
+        const m = String(s.valor).replace(',', '.').match(/(\d+(?:\.\d+)?)/);
+        return m ? { lbl: `${s.ciclo.split(' ')[0]} ${s.fecha_realizada ? '(' + Utils.formatDateToShow(s.fecha_realizada) + ')' : ''}`, val: parseFloat(m[1]), fecha: s.fecha_realizada || '' } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.fecha.localeCompare(b.fecha));
 
-  renderTimelineAnemia(fase) {
+    if (hbPoints.length === 0) { card.style.display = 'none'; return; }
+    card.style.display = 'block';
+    this.renderChart('chart-hb-paciente', 'line', {
+      labels: hbPoints.map(x => x.lbl),
+      datasets: [
+        { label: 'Hb (g/dL)', data: hbPoints.map(x => x.val), borderColor: '#e11d48', backgroundColor: 'rgba(225,29,72,0.12)', fill: true, tension: 0.35, pointRadius: 5 },
+        { label: 'Meta 11.0', data: hbPoints.map(() => 11.0), borderColor: '#059669', borderDash: [6, 4], pointRadius: 0 }
+      ]
+    }, { scales: { y: { suggestedMin: 8, suggestedMax: 13 } } });
+  },
+
+  renderTimelineAnemia() {
     const container = document.getElementById('anemia-timeline-container');
     container.innerHTML = '';
-    
-    const p = this.selectedPaciente;
-    const seguimientos = Api.getSeguimientoAnemiaByPaciente(p.id);
-    
-    let ciclos = [];
-    let baseActividades = [];
-    
-    if (fase === 'TRATAMIENTO DE ANEMIA') {
-      ciclos = ['PRIMER TRATAMIENTO', 'SEGUNDO TRATAMIENTO', 'TERCER TRATAMIENTO', 'CUARTO TRATAMIENTO', 'QUINTO TRATAMIENTO', 'SEXTO TRATAMIENTO', 'TERMINO DE TRATAMIENTO', 'ANEMIA REPETITIVO'];
-      baseActividades = [
-        "EVALUACION / CONSULTA MEDICA",
-        "CONSULTA NUTRICIONAL SINCRONA / ASINCRONA",
-        "DX ANEMIA DEFINITIVO",
-        "DOSAJE HB",
-        "HIERRO SF",
-        "VISITA DOMICIL"
-      ];
-    } else {
-      // Suplementación Preventiva
-      ciclos = ['PRIMER MES', 'SEGUNDO MES', 'TERCER MES', 'CUARTO MES', 'QUINTO MES', 'SEXTO MES', 'SETIMO MES'];
-      baseActividades = [
-        "DOSAJE HB",
-        "HIERRO SF",
-        "CONSEJERIA / ORIENTACION NUTRICIONAL",
-        "VISITA DOMICIL"
-      ];
-    }
+    const fase = this.activeAnemiaFase;
+    const isTto = fase === 'TRATAMIENTO DE ANEMIA';
+    const ciclos = isTto
+      ? ['PRIMER TRATAMIENTO', 'SEGUNDO TRATAMIENTO', 'TERCER TRATAMIENTO', 'CUARTO TRATAMIENTO', 'QUINTO TRATAMIENTO', 'SEXTO TRATAMIENTO', 'TERMINO DE TRATAMIENTO', 'ANEMIA REPETITIVO']
+      : ['PRIMER MES', 'SEGUNDO MES', 'TERCER MES', 'CUARTO MES', 'QUINTO MES', 'SEXTO MES', 'SETIMO MES'];
+    const baseActs = isTto
+      ? ['EVALUACION / CONSULTA MEDICA', 'CONSULTA NUTRICIONAL SINCRONA / ASINCRONA', 'DX ANEMIA DEFINITIVO', 'DOSAJE HB', 'HIERRO SF', 'VISITA DOMICIL']
+      : ['DOSAJE HB', 'HIERRO SF', 'CONSEJERIA / ORIENTACION NUTRICIONAL', 'VISITA DOMICIL'];
 
-    // Construir los grupos primero para saber cuál abrir por defecto si no hay ninguno abierto
     const grupos = ciclos.map(ciclo => {
       const items = [];
-      baseActividades.forEach(rawAct => {
-        let act = rawAct;
-        if (ciclo === 'TERMINO DE TRATAMIENTO' && !["DOSAJE HB", "PACIENTE RECUPERADO", "TA / PR", "OBSERV"].includes(act)) {
-          if (act === "DX ANEMIA DEFINITIVO") act = "TA / PR";
-          else if (act === "EVALUACION / CONSULTA MEDICA") act = "PACIENTE RECUPERADO";
+      baseActs.forEach(raw => {
+        let act = raw;
+        if (ciclo === 'TERMINO DE TRATAMIENTO' && !['DOSAJE HB', 'PACIENTE RECUPERADO', 'TA / PR', 'OBSERV'].includes(act)) {
+          if (act === 'DX ANEMIA DEFINITIVO') act = 'TA / PR';
+          else if (act === 'EVALUACION / CONSULTA MEDICA') act = 'PACIENTE RECUPERADO';
           else return;
         }
         if (ciclo === 'ANEMIA REPETITIVO') {
-          if (act === "EVALUACION / CONSULTA MEDICA") {
-            // mantener
-          } else if (act === "DX ANEMIA DEFINITIVO") {
-            act = "PACIENTE RECUPERADO";
-          } else {
-            return;
-          }
+          if (act === 'DX ANEMIA DEFINITIVO') act = 'PACIENTE RECUPERADO';
+          else if (act !== 'EVALUACION / CONSULTA MEDICA') return;
         }
-
-        const targetActNormalized = Utils.normalizeActName(act);
-        const segRealizado = seguimientos.find(s => 
-          String(s.fase) === String(fase) && 
-          String(s.ciclo) === String(ciclo) && 
-          Utils.normalizeActName(s.actividad).startsWith(targetActNormalized)
-        );
-        const hasCompleted = !!(segRealizado && (segRealizado.fecha_realizada || segRealizado.valor));
-        items.push({ act, segRealizado, hasCompleted });
+        const seg = this.selectedPacienteAnemia.find(s => s.fase === fase && s.ciclo === ciclo && Utils.normalizeActName(s.actividad).startsWith(Utils.normalizeActName(act)));
+        items.push({ act, seg, done: !!(seg && (seg.fecha_realizada || seg.valor)) });
       });
-
-      const completedCount = items.filter(i => i.hasCompleted).length;
-      return { ciclo, items, completedCount, totalCount: items.length };
+      return { ciclo, items, doneCount: items.filter(i => i.done).length, total: items.length };
     });
 
-    // Si el usuario aún no abrió ningún acordeón manualmente en esta fase, abrir el primero incompleto (o el primero)
-    const hasAnyOpenInFase = grupos.some(g => this.openAnemiaCiclos.has(`${fase}::${g.ciclo}`));
-    if (!hasAnyOpenInFase && grupos.length > 0) {
-      const firstInProgress = grupos.find(g => g.completedCount > 0 && g.completedCount < g.totalCount) || grupos.find(g => g.completedCount === 0) || grupos[0];
-      this.openAnemiaCiclos.add(`${fase}::${firstInProgress.ciclo}`);
+    if (!grupos.some(g => this.openAnemiaCiclos.has(`${fase}::${g.ciclo}`)) && grupos.length) {
+      const pick = grupos.find(g => g.doneCount > 0 && g.doneCount < g.total) || grupos.find(g => g.doneCount === 0) || grupos[0];
+      this.openAnemiaCiclos.add(`${fase}::${pick.ciclo}`);
     }
 
-    grupos.forEach(({ ciclo, items, completedCount, totalCount }) => {
-      const stateKey = `${fase}::${ciclo}`;
-      const isOpen = this.openAnemiaCiclos.has(stateKey);
+    grupos.forEach(({ ciclo, items, doneCount, total }) => {
+      const key = `${fase}::${ciclo}`;
+      const isOpen = this.openAnemiaCiclos.has(key);
+      const badgeCls = doneCount === total && total > 0 ? 'badge-success' : (doneCount > 0 ? 'badge-warning' : 'badge-muted');
+      const badgeTxt = doneCount === total && total > 0 ? `✅ ${doneCount}/${total}` : (doneCount > 0 ? `⏳ ${doneCount}/${total}` : `0/${total}`);
 
-      let badgeStyle = 'background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1;';
-      let badgeText = `Sin iniciar (0/${totalCount})`;
-      if (completedCount === totalCount && totalCount > 0) {
-        badgeStyle = 'background: #dcfce7; color: #166534; border: 1px solid #86efac;';
-        badgeText = `✅ ${completedCount}/${totalCount} completados`;
-      } else if (completedCount > 0) {
-        badgeStyle = 'background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;';
-        badgeText = `⏳ ${completedCount}/${totalCount} completados`;
-      }
+      const acc = document.createElement('div');
+      acc.className = 'anemia-accordion';
+      const hdr = document.createElement('button');
+      hdr.type = 'button';
+      hdr.className = 'anemia-accordion-header';
+      hdr.innerHTML = `<div style="display:flex;align-items:center;gap:10px;"><span class="acc-arrow" style="font-size:12px;color:var(--primary);">${isOpen ? '▼' : '▶'}</span><strong style="font-size:14.5px;color:var(--slate-900);">${ciclo}</strong></div><span class="badge ${badgeCls}">${badgeTxt}</span>`;
 
-      const accordionEl = document.createElement('div');
-      accordionEl.className = 'anemia-accordion';
-
-      const headerBtn = document.createElement('button');
-      headerBtn.type = 'button';
-      headerBtn.className = 'anemia-accordion-header';
-      headerBtn.innerHTML = `
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <span class="acc-arrow" style="font-size: 12px; color: var(--primary); transition: transform 0.2s;">${isOpen ? '▼' : '▶'}</span>
-          <span style="font-weight: 700; font-size: 15px; color: var(--primary);">${ciclo}</span>
-        </div>
-        <span style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; ${badgeStyle}">${badgeText}</span>
-      `;
-
-      const bodyEl = document.createElement('div');
-      bodyEl.className = 'anemia-accordion-body';
-      bodyEl.style.display = isOpen ? 'block' : 'none';
-
-      headerBtn.addEventListener('click', () => {
-        const currentlyOpen = bodyEl.style.display === 'block';
-        if (currentlyOpen) {
-          bodyEl.style.display = 'none';
-          headerBtn.querySelector('.acc-arrow').innerText = '▶';
-          this.openAnemiaCiclos.delete(stateKey);
-        } else {
-          bodyEl.style.display = 'block';
-          headerBtn.querySelector('.acc-arrow').innerText = '▼';
-          this.openAnemiaCiclos.add(stateKey);
-        }
+      const body = document.createElement('div');
+      body.className = 'anemia-accordion-body';
+      body.style.display = isOpen ? 'block' : 'none';
+      hdr.addEventListener('click', () => {
+        const open = body.style.display === 'block';
+        body.style.display = open ? 'none' : 'block';
+        hdr.querySelector('.acc-arrow').innerText = open ? '▶' : '▼';
+        open ? this.openAnemiaCiclos.delete(key) : this.openAnemiaCiclos.add(key);
       });
 
-      const listEl = document.createElement('div');
-      listEl.className = 'timeline';
-
-      items.forEach(({ act, segRealizado, hasCompleted }) => {
+      const tl = document.createElement('div');
+      tl.className = 'timeline';
+      items.forEach(({ act, seg, done }) => {
+        const safeA = act.replace(/'/g, "\\'");
         const ev = document.createElement('div');
-        ev.className = `timeline-event ${hasCompleted ? 'completed' : 'pending'}`;
-        
+        ev.className = `timeline-event ${done ? 'completed' : 'pending'}`;
         ev.innerHTML = `
           <div class="timeline-badge"></div>
           <div class="timeline-card">
             <div class="event-details">
               <h4>${act}</h4>
-              <p>Seguimiento para: ${ciclo}</p>
-              ${hasCompleted ? `
-                <p style="font-size: 13px; color: var(--secondary); font-weight: 500; margin-top: 6px;">
-                  ✅ ${segRealizado.fecha_realizada ? `Realizado el: ${Utils.formatDateToShow(segRealizado.fecha_realizada)}` : 'Registrado'} 
-                  ${segRealizado.valor ? `| <strong>Valor:</strong> ${segRealizado.valor}` : ''}
-                </p>
-                ${segRealizado.observacion ? `<p style="font-size: 12px; font-style: italic; margin-top: 2px;">"Obs: ${segRealizado.observacion}"</p>` : ''}
-              ` : `
-                <p style="font-size: 13px; color: var(--warning); font-weight: 500; margin-top: 6px;">
-                  ⏳ Pendiente
-                </p>
-              `}
+              ${done ? `<p style="color:var(--green);font-weight:600;">✅ ${seg.fecha_realizada ? Utils.formatDateToShow(seg.fecha_realizada) : 'Registrado'} ${seg.valor ? `| <strong>${seg.valor}</strong>` : ''}</p>${seg.observacion ? `<p style="font-style:italic;">"${seg.observacion}"</p>` : ''}` : `<p style="color:var(--amber);font-weight:600;">⏳ Pendiente</p>`}
             </div>
-            <div class="event-actions" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-              <button class="btn btn-primary" style="padding: 8px 16px; font-size: 13px;" onclick="App.openRegisterAnemiaModal('${fase}', '${ciclo}', '${act}', '${segRealizado ? segRealizado.fecha_realizada : ''}', '${segRealizado ? segRealizado.valor : ''}', '${segRealizado ? segRealizado.observacion : ''}')">
-                ${hasCompleted ? '✏️ Editar' : '➕ Registrar'}
-              </button>
-              ${hasCompleted ? `
-                <button class="btn btn-outline" style="padding: 8px 14px; font-size: 13px; color: #dc2626; border-color: #fca5a5; background-color: #fef2f2;" onclick="App.confirmDeleteControlAnemia('${fase}', '${ciclo}', '${act}')">
-                  🗑️ Eliminar
-                </button>
-              ` : ''}
+            <div class="event-actions">
+              <button class="btn btn-primary btn-sm" onclick="App.openAnemiaModal('${fase}','${ciclo}','${safeA}')">${done ? '✏️ Editar' : '➕ Registrar'}</button>
+              ${done ? `<button class="btn btn-danger-soft btn-sm" onclick="App.confirmDeleteAnemia('${fase}','${ciclo}','${safeA}')">🗑️</button>` : ''}
             </div>
-          </div>
-        `;
-        listEl.appendChild(ev);
+          </div>`;
+        tl.appendChild(ev);
       });
-
-      bodyEl.appendChild(listEl);
-      accordionEl.appendChild(headerBtn);
-      accordionEl.appendChild(bodyEl);
-      container.appendChild(accordionEl);
+      body.appendChild(tl);
+      acc.appendChild(hdr);
+      acc.appendChild(body);
+      container.appendChild(acc);
     });
   },
 
-  // ABRIR MODAL ANEMIA
-  openRegisterAnemiaModal(fase, ciclo, actividad, fechaRealizada = '', valor = '', observacion = '') {
+  openAnemiaModal(fase, ciclo, act) {
+    const seg = this.selectedPacienteAnemia.find(s => s.fase === fase && s.ciclo === ciclo && Utils.normalizeActName(s.actividad).startsWith(Utils.normalizeActName(act)));
     document.getElementById('modal-anemia-fase').value = fase;
     document.getElementById('modal-anemia-ciclo').value = ciclo;
-    document.getElementById('modal-anemia-actividad').value = actividad;
-    document.getElementById('modal-anemia-fecha-real').value = fechaRealizada ? Utils.formatDateToInput(fechaRealizada) : Utils.formatDateToInput(new Date().toISOString());
-    document.getElementById('modal-anemia-valor').value = valor;
-    document.getElementById('modal-anemia-obs').value = observacion;
-    
+    document.getElementById('modal-anemia-actividad').value = act;
+    document.getElementById('modal-anemia-fecha-real').value = seg?.fecha_realizada ? Utils.formatDateToInput(seg.fecha_realizada) : Utils.formatDateToInput(new Date().toISOString());
+    document.getElementById('modal-anemia-valor').value = seg?.valor || '';
+    document.getElementById('modal-anemia-obs').value = seg?.observacion || '';
     document.getElementById('anemia-dialog').classList.add('active');
   },
 
-  // GUARDAR CONTROL ANEMIA DESDE EL MODAL
-  saveControlAnemiaFromModal() {
+  async saveControlAnemiaModal() {
     const fase = document.getElementById('modal-anemia-fase').value;
     const ciclo = document.getElementById('modal-anemia-ciclo').value;
-    const actividad = document.getElementById('modal-anemia-actividad').value;
-    const fechaReal = document.getElementById('modal-anemia-fecha-real').value;
-    const valor = document.getElementById('modal-anemia-valor').value;
+    const act = document.getElementById('modal-anemia-actividad').value;
+    const fReal = document.getElementById('modal-anemia-fecha-real').value;
+    const val = document.getElementById('modal-anemia-valor').value.trim();
     const obs = document.getElementById('modal-anemia-obs').value;
-    
-    if (!fechaReal) {
-      Utils.showAlert("Fecha Requerida", "Por favor indica la fecha de realización", "warning");
-      return;
-    }
-    
-    const seguimiento = {
-      dni_paciente: this.selectedPaciente.id,
-      fase: fase,
-      ciclo: ciclo,
-      actividad: actividad,
-      fecha_realizada: fechaReal,
-      valor: valor,
-      observacion: obs
-    };
-    
-    Api.saveSeguimientoAnemiaLocal(seguimiento);
-    document.getElementById('anemia-dialog').classList.remove('active');
-    Utils.showToast("¡Control de anemia guardado correctamente!", "success");
-    
-    this.renderTimelineAnemia(fase);
-  },
-
-  // Confirmar y eliminar una atención de Anemia
-  async confirmDeleteControlAnemia(fase, ciclo, actividadName) {
-    const authorized = await this.promptDeletePassword(`${actividadName} (${ciclo})`);
-    if (!authorized) return;
-
-    Api.deleteSeguimientoAnemiaLocal(this.selectedPaciente.id, fase, ciclo, actividadName);
-    Utils.showToast("Atención de anemia eliminada correctamente", "success");
-    this.renderTimelineAnemia(fase);
-    this.updateDashboardStats();
-  },
-
-  // INICIALIZAR VISTA REPORTES
-  initReportesView() {
-    // Generar pequeño reporte local en el dashboard de reportes
-    const db = Api.getLocalDb();
-    const pacientes = db.pacientes;
-    
-    let html = `
-      <div class="form-grid" style="margin-bottom: 30px;">
-        <div class="stat-card">
-          <div class="stat-value">${pacientes.length}</div>
-          <div class="stat-label">Total Niños Registrados</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-value">${pacientes.filter(p => p.tipo_seguimiento === 'termino').length}</div>
-          <div class="stat-label">Niños a Término</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-value">${pacientes.filter(p => p.tipo_seguimiento === 'bpn').length}</div>
-          <div class="stat-label">Niños BPN/Prematuros</div>
-        </div>
-      </div>
-      <p style="margin-bottom: 20px; font-size: 15px;">Aquí puedes descargar todos los datos en formato de Excel compatible con el reporte del MINSA.</p>
-    `;
-    document.getElementById('reportes-stats-container').innerHTML = html;
-  },
-
-  // DETECCIÓN ONLINE/OFFLINE
-  checkOnlineStatus() {
-    const banner = document.getElementById('offline-banner');
-    
-    const updateStatus = () => {
-      if (navigator.onLine) {
-        banner.style.display = 'none';
-      } else {
-        banner.style.display = 'flex';
-      }
-    };
-    
-    window.addEventListener('online', updateStatus);
-    window.addEventListener('offline', updateStatus);
-    updateStatus();
-  },
-
-  // EXPORTAR A EXCEL EN EL FORMATO MINSA DE 290 COLUMNAS (PROFESIONAL Y CON COLORES)
-  exportToMinsaExcel() {
-    const db = Api.getLocalDb();
-    const pacientes = db.pacientes;
-    const seguimientosCred = db.seguimientoCred;
-    const seguimientosAnemia = db.seguimientoAnemia || [];
-    
-    if (pacientes.length === 0) {
-      Utils.showAlert("Exportación Vacía", "No hay pacientes para exportar.", "info");
-      return;
-    }
-
+    if (!fReal && !val) { Utils.showAlert('Dato requerido', 'Ingresa fecha o valor.', 'warning'); return; }
     try {
-      ExcelExporter.exportExcel(pacientes, seguimientosCred, seguimientosAnemia);
-    } catch (e) {
-      console.error(e);
-      Utils.showAlert("Error de Exportación", "Error al exportar a Excel: " + e.message, "error");
+      await SupaApi.upsertSeguimientoAnemia({ dni_paciente: this.selectedPaciente.id, fase, ciclo, actividad: act, fecha_realizada: fReal, valor: val, observacion: obs });
+      document.getElementById('anemia-dialog').classList.remove('active');
+      this.selectedPacienteAnemia = await SupaApi.fetchSeguimientoAnemiaByPaciente(this.selectedPaciente.id);
+      this.renderHbChart();
+      this.renderTimelineAnemia();
+      this.reloadData();
+      Utils.showToast('Control de anemia guardado', 'success');
+    } catch (err) {
+      Utils.showAlert('Error al guardar', err.message, 'error');
     }
   },
 
-  openEditPacienteModal(dni) {
-    const p = Api.getPacienteById(dni);
-    if (!p) {
-      Utils.showAlert("Error", "No se pudo cargar la información del paciente.", "error");
-      return;
+  async confirmDeleteAnemia(fase, ciclo, act) {
+    if (!await this.askDeletePassword(`${act} (${ciclo})`)) return;
+    try {
+      await SupaApi.deleteSeguimientoAnemia(this.selectedPaciente.id, fase, ciclo, act);
+      this.selectedPacienteAnemia = await SupaApi.fetchSeguimientoAnemiaByPaciente(this.selectedPaciente.id);
+      this.renderHbChart();
+      this.renderTimelineAnemia();
+      this.reloadData();
+      Utils.showToast('Registro de anemia eliminado', 'success');
+    } catch (err) {
+      Utils.showAlert('Error', err.message, 'error');
     }
-    
+  },
+
+  // ==================== EDITAR & TRANSFERIR PACIENTE ====================
+  openEditPacienteModal(dni) {
+    const p = this.pacientes.find(x => String(x.id) === String(dni));
+    if (!p) return;
     document.getElementById('edit-p-id').value = p.id;
     document.getElementById('edit-p-hc').value = p.hc || '';
-    document.getElementById('edit-p-dni').value = p.id || '';
+    document.getElementById('edit-p-dni').value = p.id;
     document.getElementById('edit-p-nombres').value = p.nombres || '';
-    let cleanFechaNac = '';
-    if (p.fecha_nacimiento) {
-      cleanFechaNac = String(p.fecha_nacimiento).split(' ')[0].split('T')[0];
-    }
-    document.getElementById('edit-p-fecha-nac').value = cleanFechaNac;
-    document.getElementById('edit-p-sexo').value = p.sexo || '';
-    document.getElementById('edit-p-peso').value = p.peso_nacer || '';
-    document.getElementById('edit-p-sem-gest').value = p.sem_gest || '';
+    document.getElementById('edit-p-fecha-nac').value = p.fecha_nacimiento ? Utils.formatDateToInput(p.fecha_nacimiento) : '';
+    document.getElementById('edit-p-sexo').value = p.sexo || 'M';
+    document.getElementById('edit-p-peso').value = p.peso_nacer ?? '';
+    document.getElementById('edit-p-sem-gest').value = p.sem_gest ?? '';
     document.getElementById('edit-p-distrito').value = p.distrito || 'SAN SEBASTIAN';
     document.getElementById('edit-p-comunidad').value = p.comunidad || '';
     document.getElementById('edit-p-dni-madre').value = p.dni_madre || '';
-    document.getElementById('edit-p-nombre-madre').value = p.nombres_madre || '';
     document.getElementById('edit-p-celular-madre').value = p.celular_madre || '';
+    document.getElementById('edit-p-nombre-madre').value = p.nombres_madre || '';
     document.getElementById('edit-p-tipo-seguimiento').value = p.tipo_seguimiento || 'termino';
-    
     document.getElementById('edit-paciente-dialog').classList.add('active');
   },
 
-  savePacienteEdited() {
+  async savePacienteEdited() {
     const id = document.getElementById('edit-p-id').value;
-    const nombres = document.getElementById('edit-p-nombres').value.toUpperCase().trim();
-    
-    const p = Api.getPacienteById(id);
-    if (!p) {
-      Utils.showAlert("Error", "No se encontró el paciente a actualizar.", "error");
+    const orig = this.pacientes.find(x => String(x.id) === String(id));
+    if (!orig) return;
+    try {
+      const updated = await SupaApi.savePaciente({
+        ...orig,
+        hc: document.getElementById('edit-p-hc').value.trim(),
+        nombres: document.getElementById('edit-p-nombres').value,
+        fecha_nacimiento: document.getElementById('edit-p-fecha-nac').value,
+        sexo: document.getElementById('edit-p-sexo').value,
+        peso_nacer: document.getElementById('edit-p-peso').value,
+        sem_gest: document.getElementById('edit-p-sem-gest').value,
+        distrito: document.getElementById('edit-p-distrito').value,
+        comunidad: document.getElementById('edit-p-comunidad').value,
+        dni_madre: document.getElementById('edit-p-dni-madre').value,
+        celular_madre: document.getElementById('edit-p-celular-madre').value,
+        nombres_madre: document.getElementById('edit-p-nombre-madre').value,
+        tipo_seguimiento: document.getElementById('edit-p-tipo-seguimiento').value
+      });
+      document.getElementById('edit-paciente-dialog').classList.remove('active');
+      await this.reloadData();
+      this.selectedPaciente = updated;
+      if (this.currentRoute === 'seguimiento-cred') this.openSeguimientoCredView(updated.id);
+      Utils.showToast('Datos del niño actualizados', 'success');
+    } catch (err) {
+      Utils.showAlert('Error', err.message, 'error');
+    }
+  },
+
+  async openTransferModal(dni) {
+    if (!SupaApi.isAdmin()) return;
+    const p = this.pacientes.find(x => String(x.id) === String(dni));
+    if (!p) return;
+    const options = {};
+    SupaApi.allEess.filter(e => e.id !== p.eess_id).forEach(e => { options[e.id] = e.nombre; });
+    if (Object.keys(options).length === 0) {
+      Utils.showAlert('Sin destino', 'Crea primero otro establecimiento en el Panel Administrador.', 'info');
       return;
     }
-    
-    const updatedPaciente = {
-      ...p,
-      hc: document.getElementById('edit-p-hc').value.trim(),
-      nombres: nombres,
-      fecha_nacimiento: document.getElementById('edit-p-fecha-nac').value,
-      sexo: document.getElementById('edit-p-sexo').value,
-      peso_nacer: document.getElementById('edit-p-peso').value || "",
-      sem_gest: document.getElementById('edit-p-sem-gest').value || "",
-      distrito: document.getElementById('edit-p-distrito').value,
-      comunidad: document.getElementById('edit-p-comunidad').value.trim(),
-      dni_madre: document.getElementById('edit-p-dni-madre').value.trim(),
-      nombres_madre: document.getElementById('edit-p-nombre-madre').value.toUpperCase().trim(),
-      celular_madre: document.getElementById('edit-p-celular-madre').value.trim(),
-      tipo_seguimiento: document.getElementById('edit-p-tipo-seguimiento').value
-    };
-    
-    Api.savePacienteLocal(updatedPaciente);
-    
-    document.getElementById('edit-paciente-dialog').classList.remove('active');
-    Utils.showToast("Datos actualizados correctamente", "success");
-    
-    // Recargar vista actual para reflejar cambios
-    if (this.currentView === 'dashboard') {
-      this.updateDashboardStats();
-      this.renderPacientesList(document.getElementById('global-search').value);
-    } else if (this.currentView === 'seguimiento-cred') {
-      this.initSeguimientoCredView();
-    } else if (this.currentView === 'seguimiento-anemia') {
-      this.initSeguimientoAnemiaView();
+    const { value: destId, isConfirmed } = await Swal.fire({
+      title: '🔄 Transferir Paciente',
+      html: `Selecciona el nuevo establecimiento para <strong>${p.nombres}</strong>:`,
+      input: 'select',
+      inputOptions: options,
+      showCancelButton: true,
+      confirmButtonText: 'Transferir',
+      confirmButtonColor: '#0f766e'
+    });
+    if (!isConfirmed || !destId) return;
+    try {
+      await SupaApi.transferirPaciente(p.id, destId);
+      await this.reloadData();
+      Utils.showToast('Paciente transferido correctamente', 'success');
+      if (this.currentRoute === 'seguimiento-cred') this.openSeguimientoCredView(p.id);
+    } catch (err) {
+      Utils.showAlert('Error al transferir', err.message, 'error');
     }
+  },
+
+  // ==================== REPORTES ====================
+  renderReportes() {
+    document.getElementById('reportes-stats-container').innerHTML = `
+      <div class="stat-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom:0;">
+        <div class="stat-card"><div class="stat-label">Total Niños</div><div class="stat-value">${this.pacientes.length}</div></div>
+        <div class="stat-card"><div class="stat-label">Registros CRED</div><div class="stat-value">${this.segCred.length}</div></div>
+        <div class="stat-card"><div class="stat-label">Registros Anemia</div><div class="stat-value">${this.segAnemia.length}</div></div>
+      </div>`;
+  },
+
+  // ==================== PANEL ADMINISTRADOR ====================
+  async renderAdminPanel() {
+    try {
+      const [resumen, perfiles] = await Promise.all([
+        SupaApi.fetchResumenMicrored(),
+        SupaApi.fetchPerfilesAdmin()
+      ]);
+
+      this.renderChart('chart-admin-comparativo', 'bar', {
+        labels: resumen.map(r => r.nombre),
+        datasets: [
+          { label: 'Pacientes', data: resumen.map(r => Number(r.total_pacientes)), backgroundColor: 'rgba(15,118,110,0.85)', borderRadius: 8 },
+          { label: 'Anemia (SI)', data: resumen.map(r => Number(r.total_anemia_si)), backgroundColor: 'rgba(225,29,72,0.8)', borderRadius: 8 }
+        ]
+      }, { scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } });
+
+      document.getElementById('admin-eess-table-body').innerHTML = resumen.map(r => `
+        <tr>
+          <td><strong>${r.codigo_renipress}</strong></td>
+          <td><strong>${r.nombre}</strong></td>
+          <td>${r.distrito}</td>
+          <td>${r.total_pacientes}</td>
+          <td>${r.total_termino} / ${r.total_bpn}</td>
+          <td>${r.total_controles_cred}</td>
+          <td>${r.total_anemia_si}</td>
+          <td><span class="badge ${r.activo ? 'badge-success' : 'badge-muted'}">${r.activo ? 'Activo' : 'Inactivo'}</span></td>
+          <td>
+            <button class="btn btn-outline btn-sm" onclick="App.toggleEess('${r.eess_id}', ${!r.activo})">${r.activo ? 'Desactivar' : 'Activar'}</button>
+          </td>
+        </tr>`).join('');
+
+      document.getElementById('admin-users-table-body').innerHTML = perfiles.map(u => `
+        <tr>
+          <td><strong>${u.usuario}</strong></td>
+          <td>${u.nombre_mostrar}</td>
+          <td><span class="badge ${u.rol === 'admin' ? 'badge-warning' : 'badge-info'}">${u.rol}</span></td>
+          <td>${u.eess_id ? SupaApi.getEessNameById(u.eess_id) : 'Todos (Microred)'}</td>
+          <td><span class="badge ${u.activo ? 'badge-success' : 'badge-muted'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
+        </tr>`).join('');
+    } catch (err) {
+      Utils.showAlert('Error en Panel Admin', err.message, 'error');
+    }
+  },
+
+  async toggleEess(id, activo) {
+    try {
+      await SupaApi.toggleEessActivo(id, activo);
+      this.populateEessSelectors();
+      await this.renderAdminPanel();
+      Utils.showToast('Estado del establecimiento actualizado', 'success');
+    } catch (err) {
+      Utils.showAlert('Error', err.message, 'error');
+    }
+  },
+
+  async createNewEess() {
+    const btn = document.getElementById('btn-submit-new-eess');
+    btn.disabled = true;
+    try {
+      const res = await SupaApi.createEessConUsuario({
+        codigo_renipress: document.getElementById('eess-renipress').value.trim(),
+        nombre: document.getElementById('eess-nombre').value.trim(),
+        distrito: document.getElementById('eess-distrito').value.trim(),
+        usuario: document.getElementById('eess-usuario').value.trim(),
+        password: document.getElementById('eess-password').value,
+        clave_borrado: document.getElementById('eess-clave-borrado').value.trim() || 's123'
+      });
+      document.getElementById('new-eess-dialog').classList.remove('active');
+      this.populateEessSelectors();
+      await this.renderAdminPanel();
+
+      if (res.mode === 'auto') {
+        Utils.showAlert('¡Establecimiento Creado!', `Se creó <strong>${res.data.eess.nombre}</strong> con usuario <code>${res.data.usuario}</code>. Ya puede iniciar sesión.`, 'success');
+      } else if (res.mode === 'manual_user') {
+        const sql = `select public.vincular_perfil_inicial('${res.usuario}@cred.local', '${res.usuario}', '${res.eess.nombre}', 'eess', '${res.eess.id}');`;
+        Utils.showAlert('Establecimiento creado — falta vincular usuario', `Se registró <strong>${res.eess.nombre}</strong>.<br>Ahora en Supabase crea el usuario <code>${res.usuario}@cred.local</code> en <em>Authentication → Users</em> y ejecuta en SQL Editor:<br><br><code style="font-size:11px;word-break:break-all;">${sql}</code>`, 'info');
+      } else {
+        Utils.showAlert('Error', res.error || 'No se pudo crear.', 'error');
+      }
+    } catch (err) {
+      Utils.showAlert('Error al crear E.E.S.S.', err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  },
+
+  async renderAuditoria() {
+    try {
+      const rows = await SupaApi.fetchAuditoria();
+      document.getElementById('auditoria-table-body').innerHTML = rows.length === 0
+        ? '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--slate-500);">Sin registros de auditoría aún.</td></tr>'
+        : rows.map(r => `
+          <tr>
+            <td>${new Date(r.created_at).toLocaleString('es-PE')}</td>
+            <td><span class="badge badge-info">${r.accion}</span></td>
+            <td><strong>${r.usuario}</strong></td>
+            <td>${r.registro_id || '-'}</td>
+            <td style="font-size:12px;color:var(--slate-500);">${JSON.stringify(r.detalle)}</td>
+          </tr>`).join('');
+    } catch (err) {
+      Utils.showAlert('Error', err.message, 'error');
+    }
+  },
+
+  // ==================== TUTORIAL & BÚSQUEDA RÁPIDA ====================
+  openTutorial(route) {
+    const t = Tutorials[route] || Tutorials.dashboard;
+    document.getElementById('tutorial-title').innerText = t.title;
+    document.getElementById('tutorial-body').innerHTML = `
+      <div class="tut-svg-wrap">${Svgs.guideSpark()}</div>
+      ${t.steps.map((s, i) => `<div class="tut-step"><div class="tut-num">${i + 1}</div><div><h4>${s.title}</h4><p>${s.text}</p></div></div>`).join('')}
+      ${t.tip ? `<div class="tut-tip">💡 <strong>Tip:</strong> ${t.tip}</div>` : ''}`;
+    document.getElementById('tutorial-dialog').classList.add('active');
+  },
+
+  renderQuickSearch(query) {
+    const q = String(query || '').toLowerCase().trim();
+    const wrap = document.getElementById('quick-search-results');
+    const items = this.pacientes.filter(p => !q || `${p.id} ${p.nombres} ${p.hc}`.toLowerCase().includes(q)).slice(0, 10);
+    wrap.innerHTML = items.length === 0
+      ? '<p style="text-align:center;color:var(--slate-500);padding:16px;">Sin coincidencias.</p>'
+      : items.map(p => `
+        <div class="qs-item" onclick="document.getElementById('quick-search-dialog').classList.remove('active'); window.location.hash='#seguimiento-cred?dni=${encodeURIComponent(p.id)}';">
+          <div><strong>${p.nombres}</strong><div style="font-size:12px;color:var(--slate-500);">DNI: ${p.id} | HC: ${p.hc}</div></div>
+          <span class="badge ${p.tipo_seguimiento === 'bpn' ? 'badge-warning' : 'badge-success'}">${p.tipo_seguimiento === 'bpn' ? 'BPN' : 'Término'}</span>
+        </div>`).join('');
   }
 };

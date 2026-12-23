@@ -1,0 +1,409 @@
+/**
+ * CAPA DE DATOS Y AUTENTICACIÓN — SUPABASE (PostgreSQL + Auth + RLS)
+ * Reemplaza por completo a Google Apps Script con consultas en tiempo real (<150ms).
+ */
+const SupaApi = {
+  client: null,
+  session: null,
+  perfil: null,
+  eess: null,
+  allEess: [],
+
+  isConfigured() {
+    const cfg = window.SUPABASE_CONFIG || {};
+    return !!(
+      cfg.url &&
+      cfg.anonKey &&
+      !cfg.url.includes("PEGA_AQUI") &&
+      !cfg.anonKey.includes("PEGA_AQUI")
+    );
+  },
+
+  initClient() {
+    if (!this.isConfigured()) return false;
+    if (!this.client) {
+      this.client = window.supabase.createClient(
+        window.SUPABASE_CONFIG.url,
+        window.SUPABASE_CONFIG.anonKey
+      );
+    }
+    return true;
+  },
+
+  toInternalEmail(usuario) {
+    const clean = String(usuario || "").toLowerCase().trim();
+    if (clean.includes("@")) return clean;
+    const domain = window.SUPABASE_CONFIG?.emailDomain || "cred.local";
+    return `${clean}@${domain}`;
+  },
+
+  // ==================== AUTENTICACIÓN ====================
+  async restoreSession() {
+    if (!this.initClient()) return null;
+    const { data, error } = await this.client.auth.getSession();
+    if (error || !data?.session) return null;
+    this.session = data.session;
+    return await this.loadUserProfile();
+  },
+
+  async signIn(usuario, password) {
+    if (!this.initClient()) {
+      throw new Error("Supabase no está configurado. Revisa js/config.js.");
+    }
+    const email = this.toInternalEmail(usuario);
+    const { data, error } = await this.client.auth.signInWithPassword({ email, password });
+    if (error) {
+      throw new Error("Usuario o contraseña incorrectos.");
+    }
+    this.session = data.session;
+    return await this.loadUserProfile();
+  },
+
+  async signOut() {
+    if (this.client) {
+      await this.client.auth.signOut();
+    }
+    this.session = null;
+    this.perfil = null;
+    this.eess = null;
+    this.allEess = [];
+  },
+
+  async loadUserProfile() {
+    const uid = this.session?.user?.id;
+    if (!uid) return null;
+
+    const { data: perfil, error } = await this.client
+      .from("perfiles")
+      .select("id, eess_id, usuario, nombre_mostrar, rol, activo")
+      .eq("id", uid)
+      .single();
+
+    if (error || !perfil) {
+      throw new Error("Tu usuario no tiene un perfil asignado en 'public.perfiles'. Contacta al Administrador.");
+    }
+    if (!perfil.activo) {
+      throw new Error("Tu usuario está desactivado. Contacta al Administrador.");
+    }
+
+    this.perfil = perfil;
+    await this.loadEstablecimientos();
+    return perfil;
+  },
+
+  async loadEstablecimientos() {
+    const { data, error } = await this.client
+      .from("establecimientos")
+      .select("*")
+      .order("nombre");
+    if (!error && data) {
+      this.allEess = data;
+      this.eess = data.find(e => e.id === this.perfil?.eess_id) || data[0] || null;
+    }
+    return this.allEess;
+  },
+
+  isAdmin() {
+    return this.perfil?.rol === "admin";
+  },
+
+  getDeletePassword() {
+    return this.eess?.clave_borrado || window.SUPABASE_CONFIG?.defaultDeletePassword || "s123";
+  },
+
+  getEessNameById(id) {
+    const found = this.allEess.find(e => e.id === id);
+    return found ? found.nombre : "Sin E.E.S.S.";
+  },
+
+  // ==================== PACIENTES ====================
+  async fetchPacientes(eessFilter = "all") {
+    let q = this.client.from("pacientes").select("*").order("nombres");
+    if (this.isAdmin() && eessFilter && eessFilter !== "all") {
+      q = q.eq("eess_id", eessFilter);
+    }
+    const { data, error } = await q;
+    if (error) throw error;
+    return data || [];
+  },
+
+  async buscarPacienteGlobal(id) {
+    const clean = String(id || "").trim();
+    if (!clean) return null;
+    const { data, error } = await this.client.rpc("buscar_paciente_global", { p_id: clean });
+    if (error) {
+      console.warn("RPC buscar_paciente_global:", error.message);
+      return null;
+    }
+    return data && data.length > 0 ? data[0] : null;
+  },
+
+  async savePaciente(paciente) {
+    const payload = {
+      id: String(paciente.id).trim(),
+      eess_id: paciente.eess_id || this.perfil.eess_id,
+      hc: String(paciente.hc || "").trim(),
+      tipo_doc: paciente.tipo_doc || "DNI",
+      nombres: String(paciente.nombres || "").toUpperCase().trim(),
+      sexo: paciente.sexo || "",
+      peso_nacer: paciente.peso_nacer !== "" && paciente.peso_nacer != null ? Number(paciente.peso_nacer) : null,
+      sem_gest: paciente.sem_gest !== "" && paciente.sem_gest != null ? parseInt(paciente.sem_gest, 10) : null,
+      fecha_nacimiento: paciente.fecha_nacimiento || null,
+      distrito: String(paciente.distrito || "SAN SEBASTIAN").toUpperCase().trim(),
+      comunidad: String(paciente.comunidad || "").trim(),
+      dni_madre: String(paciente.dni_madre || "").trim(),
+      nombres_madre: String(paciente.nombres_madre || "").toUpperCase().trim(),
+      celular_madre: String(paciente.celular_madre || "").trim(),
+      tipo_seguimiento: paciente.tipo_seguimiento === "bpn" ? "bpn" : "termino"
+    };
+
+    const { data, error } = await this.client
+      .from("pacientes")
+      .upsert(payload, { onConflict: "id" })
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  },
+
+  async transferirPaciente(dni, nuevoEessId, motivo = "") {
+    const { data, error } = await this.client.rpc("transferir_paciente_admin", {
+      p_dni: dni,
+      p_nuevo_eess_id: nuevoEessId,
+      p_motivo: motivo || "Transferencia aprobada por Administrador"
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  // ==================== SEGUIMIENTO CRED ====================
+  async fetchAllSeguimientoCred(eessFilter = "all") {
+    // Cargar en páginas de 1000 para superar el límite por defecto de PostgREST
+    let all = [];
+    let from = 0;
+    const step = 1000;
+    while (true) {
+      let q = this.client.from("seguimiento_cred").select("*").range(from, from + step - 1);
+      if (this.isAdmin() && eessFilter && eessFilter !== "all") {
+        q = q.eq("eess_atencion_id", eessFilter);
+      }
+      const { data, error } = await q;
+      if (error) throw error;
+      if (!data || data.length === 0) break;
+      all = all.concat(data);
+      if (data.length < step) break;
+      from += step;
+    }
+    return all;
+  },
+
+  async fetchSeguimientoCredByPaciente(dni) {
+    const { data, error } = await this.client
+      .from("seguimiento_cred")
+      .select("*")
+      .eq("dni_paciente", dni);
+    if (error) throw error;
+    return data || [];
+  },
+
+  async upsertSeguimientoCred(items) {
+    const arr = Array.isArray(items) ? items : [items];
+    if (arr.length === 0) return [];
+    const payload = arr.map(s => ({
+      dni_paciente: String(s.dni_paciente),
+      eess_atencion_id: s.eess_atencion_id || this.perfil.eess_id,
+      mes_control: Utils.normalizeMesControl(s.mes_control),
+      actividad: Utils.normalizeActName(s.actividad),
+      fecha_programada: s.fecha_programada || null,
+      fecha_realizada: s.fecha_realizada || null,
+      valor: s.valor != null ? String(s.valor) : "",
+      observacion: s.observacion != null ? String(s.observacion) : "",
+      registrado_por: this.perfil?.usuario || ""
+    }));
+    const { data, error } = await this.client
+      .from("seguimiento_cred")
+      .upsert(payload, { onConflict: "dni_paciente,mes_control,actividad" })
+      .select();
+    if (error) throw error;
+    return data || [];
+  },
+
+  async deleteSeguimientoCred(dni, mesControl, actividad) {
+    const normMes = Utils.normalizeMesControl(mesControl);
+    const normAct = Utils.normalizeActName(actividad);
+    const { error } = await this.client
+      .from("seguimiento_cred")
+      .delete()
+      .eq("dni_paciente", dni)
+      .eq("mes_control", normMes)
+      .eq("actividad", normAct);
+    if (error) throw error;
+
+    await this.logAuditoria("DELETE_CRED", "seguimiento_cred", dni, {
+      mes_control: normMes,
+      actividad: normAct
+    });
+    return true;
+  },
+
+  // ==================== SEGUIMIENTO ANEMIA ====================
+  async fetchAllSeguimientoAnemia(eessFilter = "all") {
+    let all = [];
+    let from = 0;
+    const step = 1000;
+    while (true) {
+      let q = this.client.from("seguimiento_anemia").select("*").range(from, from + step - 1);
+      if (this.isAdmin() && eessFilter && eessFilter !== "all") {
+        q = q.eq("eess_atencion_id", eessFilter);
+      }
+      const { data, error } = await q;
+      if (error) throw error;
+      if (!data || data.length === 0) break;
+      all = all.concat(data);
+      if (data.length < step) break;
+      from += step;
+    }
+    return all;
+  },
+
+  async fetchSeguimientoAnemiaByPaciente(dni) {
+    const { data, error } = await this.client
+      .from("seguimiento_anemia")
+      .select("*")
+      .eq("dni_paciente", dni);
+    if (error) throw error;
+    return data || [];
+  },
+
+  async upsertSeguimientoAnemia(item) {
+    const payload = {
+      dni_paciente: String(item.dni_paciente),
+      eess_atencion_id: item.eess_atencion_id || this.perfil.eess_id,
+      fase: String(item.fase),
+      ciclo: String(item.ciclo),
+      actividad: Utils.normalizeActName(item.actividad),
+      fecha_programada: item.fecha_programada || null,
+      fecha_realizada: item.fecha_realizada || null,
+      valor: item.valor != null ? String(item.valor) : "",
+      observacion: item.observacion != null ? String(item.observacion) : "",
+      registrado_por: this.perfil?.usuario || ""
+    };
+    const { data, error } = await this.client
+      .from("seguimiento_anemia")
+      .upsert(payload, { onConflict: "dni_paciente,fase,ciclo,actividad" })
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  },
+
+  async deleteSeguimientoAnemia(dni, fase, ciclo, actividad) {
+    const normAct = Utils.normalizeActName(actividad);
+    const { error } = await this.client
+      .from("seguimiento_anemia")
+      .delete()
+      .eq("dni_paciente", dni)
+      .eq("fase", fase)
+      .eq("ciclo", ciclo)
+      .eq("actividad", normAct);
+    if (error) throw error;
+
+    await this.logAuditoria("DELETE_ANEMIA", "seguimiento_anemia", dni, {
+      fase,
+      ciclo,
+      actividad: normAct
+    });
+    return true;
+  },
+
+  // ==================== ADMINISTRACIÓN Y AUDITORÍA ====================
+  async fetchResumenMicrored() {
+    const { data, error } = await this.client.rpc("resumen_microred");
+    if (error) throw error;
+    return data || [];
+  },
+
+  async fetchPerfilesAdmin() {
+    const { data, error } = await this.client
+      .from("perfiles")
+      .select("id, usuario, nombre_mostrar, rol, eess_id, activo, created_at")
+      .order("usuario");
+    if (error) throw error;
+    return data || [];
+  },
+
+  async fetchAuditoria() {
+    const { data, error } = await this.client
+      .from("auditoria")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return data || [];
+  },
+
+  async logAuditoria(accion, tabla, registroId, detalle = {}) {
+    try {
+      await this.client.from("auditoria").insert({
+        accion,
+        tabla,
+        registro_id: registroId ? String(registroId) : null,
+        eess_id: this.perfil?.eess_id || null,
+        usuario: this.perfil?.usuario || "sistema",
+        detalle
+      });
+    } catch (e) {
+      console.warn("No se pudo registrar auditoría:", e);
+    }
+  },
+
+  async toggleEessActivo(eessId, activo) {
+    const { error } = await this.client
+      .from("establecimientos")
+      .update({ activo })
+      .eq("id", eessId);
+    if (error) throw error;
+    await this.logAuditoria("UPDATE_EESS", "establecimientos", eessId, { activo });
+    await this.loadEstablecimientos();
+  },
+
+  async createEessConUsuario(formData) {
+    // Intenta usar la Edge Function 'admin-create-eess' (crea EESS + Usuario Auth en 1 paso)
+    try {
+      const { data, error } = await this.client.functions.invoke("admin-create-eess", {
+        body: { action: "create_eess", ...formData }
+      });
+      if (!error && data?.ok) {
+        await this.loadEstablecimientos();
+        return { mode: "auto", data };
+      }
+      if (data?.error) {
+        return { mode: "error", error: data.error };
+      }
+    } catch (fnErr) {
+      console.warn("Edge Function no disponible, creando solo registro E.E.S.S.:", fnErr);
+    }
+
+    // Fallback: crear el registro de establecimiento directamente en PostgreSQL
+    const { data: eess, error: dbErr } = await this.client
+      .from("establecimientos")
+      .insert({
+        codigo_renipress: formData.codigo_renipress,
+        nombre: String(formData.nombre).toUpperCase().trim(),
+        distrito: String(formData.distrito || "SAN SEBASTIAN").toUpperCase().trim(),
+        microred: window.SUPABASE_CONFIG?.microredName || "SAN SEBASTIAN",
+        clave_borrado: formData.clave_borrado || "s123",
+        activo: true
+      })
+      .select()
+      .single();
+    if (dbErr) throw dbErr;
+
+    await this.logAuditoria("CREATE_EESS", "establecimientos", eess.id, {
+      nombre: eess.nombre,
+      usuario_pendiente: formData.usuario
+    });
+    await this.loadEstablecimientos();
+    return { mode: "manual_user", eess, usuario: formData.usuario };
+  }
+};

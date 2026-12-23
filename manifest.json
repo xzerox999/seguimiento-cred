@@ -1,0 +1,11 @@
+{
+  "name": "CRED Multi-Red | Seguimiento Integral",
+  "short_name": "CRED Red",
+  "description": "Sistema Web Multi-Establecimiento para Seguimiento CRED y Anemia en tiempo real.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f0f7f9",
+  "theme_color": "#0f766e",
+  "orientation": "any",
+  "icons": []
+}

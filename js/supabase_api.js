@@ -87,8 +87,62 @@ const SupaApi = {
     }
 
     this.perfil = perfil;
-    await this.loadEstablecimientos();
+    await Promise.all([
+      this.loadEstablecimientos(),
+      this.loadSectores()
+    ]);
     return perfil;
+  },
+
+  allSectores: [],
+
+  async loadSectores() {
+    try {
+      const { data, error } = await this.client
+        .from("sectores")
+        .select("*")
+        .eq("activo", true)
+        .order("nombre");
+      if (error) {
+        if (/sectores/i.test(error.message || "")) {
+          this.allSectores = [];
+          return [];
+        }
+        throw error;
+      }
+      this.allSectores = data || [];
+      return this.allSectores;
+    } catch (_) {
+      this.allSectores = [];
+      return [];
+    }
+  },
+
+  getSectoresByEess(eessId) {
+    if (!eessId) return [];
+    return (this.allSectores || []).filter(s => s.eess_id === eessId);
+  },
+
+  async addSector(eessId, nombre) {
+    const clean = String(nombre || "").toUpperCase().trim();
+    if (!eessId || !clean) throw new Error("Selecciona un establecimiento e ingresa un sector.");
+    const { data, error } = await this.client
+      .from("sectores")
+      .insert({ eess_id: eessId, nombre: clean })
+      .select()
+      .single();
+    if (error) throw error;
+    await this.loadSectores();
+    return data;
+  },
+
+  async deleteSector(id) {
+    const { error } = await this.client
+      .from("sectores")
+      .delete()
+      .eq("id", id);
+    if (error) throw error;
+    await this.loadSectores();
   },
 
   async loadEstablecimientos() {
@@ -151,18 +205,62 @@ const SupaApi = {
       fecha_nacimiento: paciente.fecha_nacimiento || null,
       distrito: String(paciente.distrito || "SAN SEBASTIAN").toUpperCase().trim(),
       comunidad: String(paciente.comunidad || "").trim(),
+      referencia: String(paciente.referencia || "").trim(),
+      latitud: paciente.latitud !== "" && paciente.latitud != null && !isNaN(Number(paciente.latitud)) ? Number(paciente.latitud) : null,
+      longitud: paciente.longitud !== "" && paciente.longitud != null && !isNaN(Number(paciente.longitud)) ? Number(paciente.longitud) : null,
       dni_madre: String(paciente.dni_madre || "").trim(),
       nombres_madre: String(paciente.nombres_madre || "").toUpperCase().trim(),
       celular_madre: String(paciente.celular_madre || "").trim(),
       tipo_seguimiento: paciente.tipo_seguimiento === "bpn" ? "bpn" : "termino"
     };
 
-    const { data, error } = await this.client
+    let { data, error } = await this.client
       .from("pacientes")
       .upsert(payload, { onConflict: "id" })
       .select()
       .single();
+
+    // Respaldo seguro si aún no se ejecutó el ALTER TABLE en Supabase
+    if (error && /referencia|latitud|longitud/i.test(error.message || "")) {
+      const legacyPayload = { ...payload };
+      delete legacyPayload.referencia;
+      delete legacyPayload.latitud;
+      delete legacyPayload.longitud;
+      const retry = await this.client
+        .from("pacientes")
+        .upsert(legacyPayload, { onConflict: "id" })
+        .select()
+        .single();
+      if (retry.error) throw retry.error;
+      retry.data._missingGeoColumns = true;
+      return retry.data;
+    }
     if (error) throw error;
+    return data;
+  },
+
+  // Actualización rápida solo de ubicación/dirección (usada por la vista de campo "Capturar Ubicación")
+  async updatePacienteUbicacion(id, { comunidad, referencia, latitud, longitud }) {
+    const cleanId = String(id || "").trim();
+    if (!cleanId) throw new Error("Paciente inválido.");
+    const payload = {
+      comunidad: String(comunidad || "").trim(),
+      referencia: String(referencia || "").trim(),
+      latitud: latitud !== "" && latitud != null && !isNaN(Number(latitud)) ? Number(latitud) : null,
+      longitud: longitud !== "" && longitud != null && !isNaN(Number(longitud)) ? Number(longitud) : null
+    };
+    const { data, error } = await this.client
+      .from("pacientes")
+      .update(payload)
+      .eq("id", cleanId)
+      .select()
+      .single();
+    if (error) {
+      if (/referencia|latitud|longitud/i.test(error.message || "")) {
+        throw new Error("Faltan las columnas referencia/latitud/longitud en Supabase. Ejecuta el SQL de actualización primero.");
+      }
+      throw error;
+    }
     return data;
   },
 

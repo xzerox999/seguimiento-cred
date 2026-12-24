@@ -474,6 +474,7 @@ const App = {
     const titles = {
       dashboard: 'Panel Principal',
       agenda: 'Alertas y Agenda',
+      'capturar-gps': 'Capturar Ubicación (GPS)',
       'registro-paciente': 'Registrar Niño',
       'seguimiento-cred': 'Seguimiento CRED',
       'seguimiento-anemia': 'Anemia y Suplementación',
@@ -488,6 +489,8 @@ const App = {
       this.updateDashboard();
     } else if (route === 'agenda') {
       this.renderAgenda();
+    } else if (route === 'capturar-gps') {
+      this.renderGpsSearchList();
     } else if (route === 'registro-paciente') {
       this.setWizardStep(1);
       document.getElementById('reg-dup-alert-wrap').style.display = 'none';
@@ -512,14 +515,51 @@ const App = {
 
   // ==================== DASHBOARD & GRÁFICOS ====================
   populateCommunities() {
-    const comms = [...new Set(this.pacientes.map(p => (p.comunidad || '').trim().toUpperCase()).filter(Boolean))].sort();
+    const activeEess = SupaApi.isAdmin()
+      ? (document.getElementById('admin-eess-filter')?.value || 'all')
+      : SupaApi.perfil?.eess_id;
+    const oficiales = (activeEess && activeEess !== 'all'
+      ? SupaApi.getSectoresByEess(activeEess)
+      : (SupaApi.allSectores || [])
+    ).map(s => (s.nombre || '').trim().toUpperCase()).filter(Boolean);
+    const fromPac = this.pacientes.map(p => (p.comunidad || '').trim().toUpperCase()).filter(Boolean);
+    const comms = [...new Set([...oficiales, ...fromPac])].sort();
     ['filter-comunidad', 'agenda-filter-comunidad'].forEach(id => {
       const sel = document.getElementById(id);
       if (!sel) return;
       const prev = sel.value || 'all';
-      sel.innerHTML = '<option value="all">Todas las Comunidades</option>' + comms.map(c => `<option value="${c}">${c}</option>`).join('');
+      sel.innerHTML = '<option value="all">Todos los Sectores / Comunidades</option>' + comms.map(c => `<option value="${c}">${c}</option>`).join('');
       sel.value = comms.includes(prev) ? prev : 'all';
     });
+  },
+
+  populateSectorSelect(selectId, eessId, currentVal = '') {
+    const el = document.getElementById(selectId);
+    if (!el) return;
+    this._tomSelects = this._tomSelects || {};
+    const targetEess = eessId || SupaApi.perfil?.eess_id;
+    const oficiales = SupaApi.getSectoresByEess(targetEess).map(s => s.nombre);
+    const cur = String(currentVal || '').trim().toUpperCase();
+    const list = [...new Set([...oficiales, ...(cur ? [cur] : [])])].sort();
+
+    if (this._tomSelects[selectId]) {
+      try { this._tomSelects[selectId].destroy(); } catch (_) {}
+      delete this._tomSelects[selectId];
+    }
+
+    el.innerHTML = '<option value="">Selecciona un sector...</option>' +
+      list.map(name => `<option value="${name.replace(/"/g, '&quot;')}">${name}</option>`).join('');
+    el.value = cur;
+
+    if (typeof TomSelect !== 'undefined') {
+      this._tomSelects[selectId] = new TomSelect(el, {
+        create: false,
+        allowEmptyOption: true,
+        placeholder: oficiales.length > 0 ? 'Buscar sector / comunidad...' : 'Sin sectores (configurar en Panel Admin)',
+        noResultsText: 'No se encontró ese sector'
+      });
+      if (cur) this._tomSelects[selectId].setValue(cur, true);
+    }
   },
 
   getFilteredPacientes() {
@@ -846,17 +886,409 @@ const App = {
       } else {
         telHtml = `<span style="color:var(--slate-400);">${p.celular_madre || 'Sin cel.'}</span>`;
       }
+      const mapsUrl = Utils.getGoogleMapsUrl(p);
+      const hasExactGps = Utils.hasExactCoords(p);
+      const mapsBtn = hasExactGps
+        ? `<a href="visitas.html?dni=${encodeURIComponent(p.id)}" target="_blank" rel="noopener" class="btn btn-soft btn-sm" title="Abrir ruta paso a paso en CRED Visitas">🧭 Cómo llegar</a>`
+        : `<a href="${mapsUrl}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" title="Buscar dirección aproximada en Google Maps (sin GPS exacto aún)">🗺️ Buscar</a>`;
+      const refLine = p.referencia ? `<br><span style="font-size:11px; color:var(--slate-400);">📍 ${p.referencia}</span>` : '';
       return `
         <tr>
-          <td><strong>${p.nombres}</strong><br><span style="font-size:11.5px; color:var(--slate-500);">HC: ${p.hc || '-'} ${p.comunidad ? `| ${p.comunidad}` : ''}</span></td>
+          <td><strong>${p.nombres}</strong><br><span style="font-size:11.5px; color:var(--slate-500);">HC: ${p.hc || '-'} ${p.comunidad ? `| ${p.comunidad}` : ''}</span>${refLine}</td>
           <td>${age.text}</td>
           <td><strong>${a.act.name}</strong><br><span style="font-size:11.5px; color:var(--slate-500);">${a.act.mes}</span></td>
           <td>${Utils.formatDateToShow(a.fechaSug)}</td>
           <td>${estado}</td>
           <td>${telHtml}</td>
-          <td><button class="btn btn-primary btn-sm" onclick="App.activeTimelineTab='${a.tab}'; window.location.hash='#seguimiento-cred?dni=${encodeURIComponent(p.id)}'">📈 Ir</button></td>
+          <td><div class="row-actions">${mapsBtn}<button class="btn btn-primary btn-sm" onclick="App.activeTimelineTab='${a.tab}'; window.location.hash='#seguimiento-cred?dni=${encodeURIComponent(p.id)}'">📈 Ir</button></div></td>
         </tr>`;
     }).join('');
+    if (this.agendaMapOpen) {
+      this.renderAgendaMap();
+    }
+  },
+
+  // ==================== MAPAS LEAFLET (UBICACIÓN Y SECTORIZACIÓN) ====================
+  DEFAULT_MAP_CENTER: [-13.5290, -71.9380], // Cusco / San Sebastián
+
+  createBaseLayers() {
+    const streets = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Calles &copy; Esri'
+    });
+    const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Satélite &copy; Esri'
+    });
+    const osmHot = L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap HOT'
+    });
+    return { streets, sat, osmHot };
+  },
+
+  initPickerMap(prefix, latVal = null, lngVal = null) {
+    if (typeof L === 'undefined') return;
+    const container = document.getElementById(`${prefix}-map`);
+    if (!container) return;
+
+    this._pickerMaps = this._pickerMaps || {};
+    const lat = (latVal !== null && latVal !== '' && Number.isFinite(Number(latVal))) ? Number(latVal) : null;
+    const lng = (lngVal !== null && lngVal !== '' && Number.isFinite(Number(lngVal))) ? Number(lngVal) : null;
+    const hasCoords = lat !== null && lng !== null;
+    const startCenter = hasCoords ? [lat, lng] : this.DEFAULT_MAP_CENTER;
+    const startZoom = hasCoords ? 17 : 14;
+
+    if (!this._pickerMaps[prefix]) {
+      const { streets, sat, osmHot } = this.createBaseLayers();
+      const map = L.map(container, { layers: [streets] }).setView(startCenter, startZoom);
+      L.control.layers({ '🗺️ Calles (Esri)': streets, '🛰️ Satélite': sat, '🌍 OSM HOT': osmHot }, null, { position: 'topright' }).addTo(map);
+      map.on('click', (ev) => {
+        this.setPickerCoords(prefix, ev.latlng.lat, ev.latlng.lng, false);
+      });
+      this._pickerMaps[prefix] = { map, marker: null };
+
+      // Sincronizar edición manual en inputs lat/lng
+      ['lat', 'lng'].forEach(axis => {
+        const el = document.getElementById(`${prefix}-${axis}`);
+        el?.addEventListener('change', () => {
+          const la = parseFloat(document.getElementById(`${prefix}-lat`)?.value);
+          const ln = parseFloat(document.getElementById(`${prefix}-lng`)?.value);
+          if (Number.isFinite(la) && Number.isFinite(ln)) {
+            this.setPickerCoords(prefix, la, ln, true);
+          }
+        });
+      });
+      // Pegar link de Google Maps / coordenadas automáticamente
+      document.getElementById(`${prefix}-map-link`)?.addEventListener('paste', () => {
+        setTimeout(() => this.applyMapLink(prefix), 60);
+      });
+    }
+
+    const state = this._pickerMaps[prefix];
+    if (hasCoords) {
+      this.setPickerCoords(prefix, lat, lng, true);
+    } else {
+      if (state.marker) {
+        state.map.removeLayer(state.marker);
+        state.marker = null;
+      }
+      state.map.setView(startCenter, startZoom);
+      const latEl = document.getElementById(`${prefix}-lat`);
+      const lngEl = document.getElementById(`${prefix}-lng`);
+      if (latEl) latEl.value = '';
+      if (lngEl) lngEl.value = '';
+    }
+    setTimeout(() => state.map.invalidateSize(), 180);
+  },
+
+  setPickerCoords(prefix, lat, lng, pan = true) {
+    const la = Number(Number(lat).toFixed(6));
+    const ln = Number(Number(lng).toFixed(6));
+    const latEl = document.getElementById(`${prefix}-lat`);
+    const lngEl = document.getElementById(`${prefix}-lng`);
+    if (latEl) latEl.value = la;
+    if (lngEl) lngEl.value = ln;
+
+    const state = this._pickerMaps && this._pickerMaps[prefix];
+    if (!state) return;
+    if (!state.marker) {
+      state.marker = L.marker([la, ln], { draggable: true }).addTo(state.map);
+      state.marker.on('dragend', () => {
+        const pos = state.marker.getLatLng();
+        this.setPickerCoords(prefix, pos.lat, pos.lng, false);
+      });
+    } else {
+      state.marker.setLatLng([la, ln]);
+    }
+    if (pan) {
+      state.map.setView([la, ln], Math.max(state.map.getZoom(), 17));
+    }
+  },
+
+  clearPickerCoords(prefix) {
+    const latEl = document.getElementById(`${prefix}-lat`);
+    const lngEl = document.getElementById(`${prefix}-lng`);
+    const linkEl = document.getElementById(`${prefix}-map-link`);
+    if (latEl) latEl.value = '';
+    if (lngEl) lngEl.value = '';
+    if (linkEl) linkEl.value = '';
+    const state = this._pickerMaps && this._pickerMaps[prefix];
+    if (state && state.marker) {
+      state.map.removeLayer(state.marker);
+      state.marker = null;
+    }
+  },
+
+  applyMapLink(prefix) {
+    const raw = document.getElementById(`${prefix}-map-link`)?.value || '';
+    const coords = Utils.parseGoogleMapsCoords(raw);
+    if (!coords) {
+      if (raw.trim()) {
+        Utils.showToast('No se detectaron coordenadas válidas. Pega un link de Google Maps o "-13.5321, -71.9084".', 'warning');
+      }
+      return;
+    }
+    this.setPickerCoords(prefix, coords.lat, coords.lng, true);
+    Utils.showToast(`Ubicación fijada: ${coords.lat}, ${coords.lng}`, 'success');
+  },
+
+  // ==================== CAPTURAR UBICACIÓN GPS (VISTA DE CAMPO) ====================
+  captureDeviceGps(prefix = 'gps') {
+    if (!navigator.geolocation) {
+      Utils.showAlert('GPS no disponible', 'Tu navegador o dispositivo no soporta geolocalización.', 'warning');
+      return;
+    }
+    const msgEl = prefix === 'gps' ? document.getElementById('gps-accuracy-msg') : null;
+    const btnEl = prefix === 'gps' ? document.getElementById('btn-gps-capture') : null;
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.innerText = '📡 Obteniendo ubicación GPS…';
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerText = '📍 Capturar mi ubicación GPS actual';
+        }
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        const acc = Math.round(pos.coords.accuracy || 0);
+        this.setPickerCoords(prefix, lat, lng, true);
+        if (msgEl) {
+          msgEl.style.display = 'block';
+          if (acc > 50) {
+            msgEl.className = 'gps-accuracy-msg weak';
+            msgEl.innerHTML = `⚠️ Ubicación tomada con señal débil (precisión: <strong>±${acc} m</strong>). Acércate a la puerta o arrastra el pin sobre la casa.`;
+          } else {
+            msgEl.className = 'gps-accuracy-msg good';
+            msgEl.innerHTML = `✅ Ubicación exacta capturada (precisión: <strong>±${acc} m</strong>). Ahora presiona <strong>Guardar Ubicación</strong>.`;
+          }
+        } else {
+          Utils.showToast(`GPS capturado (±${acc} m)`, acc > 50 ? 'warning' : 'success');
+        }
+      },
+      (err) => {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerText = '📍 Capturar mi ubicación GPS actual';
+        }
+        const reason = err.code === 1
+          ? 'Permiso de ubicación denegado. Activa el GPS en los permisos del navegador.'
+          : err.code === 2
+            ? 'No se pudo obtener la señal GPS. Intenta salir al exterior.'
+            : 'Se agotó el tiempo de espera del GPS. Intenta nuevamente.';
+        Utils.showAlert('No se pudo capturar GPS', reason, 'warning');
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  },
+
+  renderGpsSearchList() {
+    const q = (document.getElementById('gps-search')?.value || '').toLowerCase().trim();
+    const onlyMissing = !!document.getElementById('gps-only-missing')?.checked;
+    const listWrap = document.getElementById('gps-results-list');
+    const statsEl = document.getElementById('gps-stats-badge');
+    if (!listWrap) return;
+
+    const total = this.pacientes.length;
+    const withGps = this.pacientes.filter(p => Utils.hasExactCoords(p)).length;
+    if (statsEl) {
+      statsEl.innerText = `${withGps} / ${total} con GPS`;
+    }
+
+    const filtered = this.pacientes.filter(p => {
+      if (onlyMissing && Utils.hasExactCoords(p)) return false;
+      if (!q) return true;
+      return `${p.id} ${p.hc || ''} ${p.nombres || ''} ${p.comunidad || ''} ${p.referencia || ''}`.toLowerCase().includes(q);
+    });
+
+    if (filtered.length === 0) {
+      listWrap.innerHTML = `<div style="padding:18px; text-align:center; color:var(--slate-500); font-size:13.5px;">No se encontraron niños con ese filtro.</div>`;
+      return;
+    }
+
+    const selectedId = this._gpsPacienteId ? String(this._gpsPacienteId) : '';
+    listWrap.innerHTML = filtered.slice(0, 60).map(p => {
+      const hasGps = Utils.hasExactCoords(p);
+      const sel = String(p.id) === selectedId ? 'selected' : '';
+      const safeId = String(p.id).replace(/'/g, "\\'");
+      return `
+        <div class="gps-result-item ${sel}" onclick="App.selectPacienteForGps('${safeId}')">
+          <div class="gps-result-main">
+            <div class="gps-result-title">${p.nombres}</div>
+            <div class="gps-result-sub">DNI/CNV: ${p.id} · HC: ${p.hc || '-'}${p.comunidad ? ` · ${p.comunidad}` : ''}${p.referencia ? ` — ${p.referencia}` : ''}</div>
+          </div>
+          <span class="badge ${hasGps ? 'badge-success' : 'badge-warning'}">${hasGps ? '🟢 Con GPS' : '🟡 Sin GPS'}</span>
+        </div>`;
+    }).join('');
+  },
+
+  selectPacienteForGps(dni) {
+    const p = this.pacientes.find(x => String(x.id) === String(dni));
+    if (!p) return;
+    this._gpsPacienteId = p.id;
+    const card = document.getElementById('gps-selected-card');
+    if (card) card.style.display = 'block';
+
+    const age = Utils.calculateExactAge(p.fecha_nacimiento);
+    const hasGps = Utils.hasExactCoords(p);
+    document.getElementById('gps-p-name').innerText = p.nombres;
+    document.getElementById('gps-p-meta').innerText = `DNI/CNV: ${p.id} • HC: ${p.hc || '-'} • Edad: ${age.text}`;
+    const st = document.getElementById('gps-p-status');
+    st.className = `badge ${hasGps ? 'badge-success' : 'badge-warning'}`;
+    st.innerText = hasGps ? '🟢 Con GPS guardado' : '🟡 Sin ubicación GPS';
+
+    const mapsBtn = document.getElementById('gps-p-open-maps');
+    if (hasGps) {
+      mapsBtn.href = Utils.getGoogleMapsUrl(p);
+      mapsBtn.style.display = 'inline-flex';
+    } else {
+      mapsBtn.style.display = 'none';
+    }
+
+    const msgEl = document.getElementById('gps-accuracy-msg');
+    if (msgEl) msgEl.style.display = 'none';
+
+    document.getElementById('gps-referencia').value = p.referencia || '';
+    this.populateSectorSelect('gps-comunidad', p.eess_id || SupaApi.perfil?.eess_id, p.comunidad || '');
+    this.renderGpsSearchList();
+
+    setTimeout(() => {
+      this.initPickerMap('gps', hasGps ? p.latitud : null, hasGps ? p.longitud : null);
+      card?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  },
+
+  clearGpsSelection() {
+    this._gpsPacienteId = null;
+    const card = document.getElementById('gps-selected-card');
+    if (card) card.style.display = 'none';
+    this.renderGpsSearchList();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  },
+
+  async saveGpsUbicacion() {
+    const id = this._gpsPacienteId;
+    if (!id) return;
+    const lat = document.getElementById('gps-lat')?.value;
+    const lng = document.getElementById('gps-lng')?.value;
+    const comunidad = document.getElementById('gps-comunidad')?.value || '';
+    const referencia = document.getElementById('gps-referencia')?.value || '';
+    try {
+      const updated = await SupaApi.updatePacienteUbicacion(id, {
+        comunidad,
+        referencia,
+        latitud: lat !== '' ? lat : null,
+        longitud: lng !== '' ? lng : null
+      });
+      const idx = this.pacientes.findIndex(x => String(x.id) === String(id));
+      if (idx >= 0) this.pacientes[idx] = { ...this.pacientes[idx], ...updated };
+      this.populateCommunities();
+      this.selectPacienteForGps(id);
+      Utils.showToast('Ubicación del niño guardada correctamente', 'success');
+    } catch (err) {
+      Utils.showAlert('Error al guardar ubicación', err.message, 'error');
+    }
+  },
+
+  toggleAgendaMap() {
+    this.agendaMapOpen = !this.agendaMapOpen;
+    const wrap = document.getElementById('agenda-map-wrap');
+    const btn = document.getElementById('btn-toggle-agenda-map');
+    if (wrap) wrap.style.display = this.agendaMapOpen ? 'block' : 'none';
+    if (btn) btn.innerText = this.agendaMapOpen ? '🙈 Ocultar Mapa' : '🗺️ Ver Mapa de Visitas';
+    if (this.agendaMapOpen) {
+      setTimeout(() => this.renderAgendaMap(), 120);
+    }
+  },
+
+  renderAgendaMap() {
+    if (typeof L === 'undefined') return;
+    const container = document.getElementById('agenda-map');
+    const infoEl = document.getElementById('agenda-map-info');
+    if (!container) return;
+
+    if (!this._agendaMap) {
+      const { streets, sat, osmHot } = this.createBaseLayers();
+      this._agendaMap = L.map(container, { layers: [streets] }).setView(this.DEFAULT_MAP_CENTER, 14);
+      L.control.layers({ '🗺️ Calles (Esri)': streets, '🛰️ Satélite': sat, '🌍 OSM HOT': osmHot }, null, { position: 'topright' }).addTo(this._agendaMap);
+      this._agendaMapLayer = L.layerGroup().addTo(this._agendaMap);
+    }
+    this._agendaMapLayer.clearLayers();
+
+    // Agrupar alertas por paciente (para no superponer pines del mismo niño)
+    const byPaciente = new Map();
+    (this.currentAlerts || []).forEach(a => {
+      if (!Utils.hasExactCoords(a.paciente)) return;
+      const pid = String(a.paciente.id);
+      if (!byPaciente.has(pid)) {
+        byPaciente.set(pid, { paciente: a.paciente, alerts: [] });
+      }
+      byPaciente.get(pid).alerts.push(a);
+    });
+
+    const totalPacientes = new Set((this.currentAlerts || []).map(a => String(a.paciente.id))).size;
+    const eessName = SupaApi.eess?.nombre || 'Establecimiento de Salud';
+    const bounds = [];
+
+    byPaciente.forEach(({ paciente: p, alerts }) => {
+      const lat = Number(p.latitud);
+      const lng = Number(p.longitud);
+      bounds.push([lat, lng]);
+
+      const minDiff = Math.min(...alerts.map(x => x.diffDays));
+      const color = minDiff < 0 ? '#e11d48' : (minDiff <= 7 ? '#d97706' : '#059669');
+      const age = Utils.calculateExactAge(p.fecha_nacimiento);
+      const firstAlert = alerts[0];
+      const phones = Utils.extractPhoneNumbers(p.celular_madre);
+      const mapsUrl = Utils.getGoogleMapsUrl(p);
+      const waMsg = encodeURIComponent(`Hola, le escribimos de ${eessName} (CRED) para recordarle "${firstAlert.act.name}" de ${p.nombres}.`);
+      const waHtml = phones.length > 0
+        ? `<a href="https://wa.me/51${phones[0]}?text=${waMsg}" target="_blank" rel="noopener" class="btn btn-soft btn-sm">📱 WA</a>`
+        : '';
+
+      const actList = alerts.slice(0, 3).map(x => `• ${x.act.name} (${Utils.formatDateToShow(x.fechaSug)})`).join('<br>');
+      const extraTxt = alerts.length > 3 ? `<br><em>+${alerts.length - 3} más…</em>` : '';
+
+      const popupHtml = `
+        <div class="map-popup-box">
+          <strong>${p.nombres}</strong><br>
+          <span style="color:#64748b;">HC: ${p.hc || '-'} · ${age.text}</span><br>
+          ${p.comunidad ? `<span>📍 ${p.comunidad}${p.referencia ? ' — ' + p.referencia : ''}</span><br>` : (p.referencia ? `<span>📍 ${p.referencia}</span><br>` : '')}
+          <div style="margin-top:4px;">${actList}${extraTxt}</div>
+          <div class="map-popup-actions">
+            <a href="${mapsUrl}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">🗺️ Google Maps</a>
+            ${waHtml}
+            <button type="button" class="btn btn-primary btn-sm" onclick="App.activeTimelineTab='${firstAlert.tab}'; window.location.hash='#seguimiento-cred?dni=${encodeURIComponent(p.id)}'">📈 Ir</button>
+          </div>
+        </div>`;
+
+      L.circleMarker([lat, lng], {
+        radius: 9,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: color,
+        fillOpacity: 0.92
+      }).bindPopup(popupHtml).addTo(this._agendaMapLayer);
+    });
+
+    if (infoEl) {
+      infoEl.innerHTML = byPaciente.size > 0
+        ? `Mostrando <strong>${byPaciente.size}</strong> de <strong>${totalPacientes}</strong> niños con ubicación GPS exacta.`
+        : `Aún no hay niños con ubicación GPS exacta en este filtro. Edita un niño y marca su casa en el mapa.`;
+    }
+
+    setTimeout(() => {
+      this._agendaMap.invalidateSize();
+      if (bounds.length === 1) {
+        this._agendaMap.setView(bounds[0], 17);
+      } else if (bounds.length > 1) {
+        this._agendaMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 17 });
+      } else {
+        this._agendaMap.setView(this.DEFAULT_MAP_CENTER, 14);
+      }
+    }, 150);
   },
 
   toggleAgendaComChips() {
@@ -953,6 +1385,15 @@ const App = {
     document.getElementById('wizard-line').style.width = `${((this.wizardStep - 1) / 2) * 76}%`;
     document.getElementById('prev-step-btn').style.display = this.wizardStep === 1 ? 'none' : '';
     document.getElementById('next-step-btn').innerText = this.wizardStep === 3 ? '✅ Registrar Niño' : 'Siguiente ➡️';
+    if (this.wizardStep === 1) {
+      const eessSel = document.getElementById('reg-eess-select');
+      if (eessSel && !eessSel._sectorBound) {
+        eessSel._sectorBound = true;
+        eessSel.addEventListener('change', () => this.populateSectorSelect('reg-comunidad', eessSel.value, ''));
+      }
+      this.populateSectorSelect('reg-comunidad', eessSel?.value || SupaApi.perfil?.eess_id, document.getElementById('reg-comunidad')?.value || '');
+      setTimeout(() => this.initPickerMap('reg', document.getElementById('reg-lat')?.value, document.getElementById('reg-lng')?.value), 120);
+    }
   },
 
   async checkDuplicateGlobal() {
@@ -1004,14 +1445,22 @@ const App = {
           fecha_nacimiento: document.getElementById('reg-fecha-nac').value,
           distrito: document.getElementById('reg-distrito').value,
           comunidad: document.getElementById('reg-comunidad').value,
+          referencia: document.getElementById('reg-referencia')?.value || '',
+          latitud: document.getElementById('reg-lat')?.value || null,
+          longitud: document.getElementById('reg-lng')?.value || null,
           dni_madre: document.getElementById('reg-dni-madre').value,
           nombres_madre: document.getElementById('reg-nombre-madre').value,
           celular_madre: document.getElementById('reg-celular-madre').value,
           tipo_seguimiento: document.getElementById('reg-tipo-seguimiento').value
         });
         document.getElementById('registro-paciente-form').reset();
+        this.clearPickerCoords('reg');
         await this.reloadData();
-        Utils.showToast(`Paciente ${saved.nombres} guardado en tiempo real`, 'success');
+        if (saved._missingGeoColumns) {
+          Utils.showToast('Guardado (falta ejecutar ALTER TABLE para guardar GPS/referencia)', 'warning');
+        } else {
+          Utils.showToast(`Paciente ${saved.nombres} guardado en tiempo real`, 'success');
+        }
         window.location.hash = `#seguimiento-cred?dni=${encodeURIComponent(saved.id)}`;
       } catch (err) {
         Utils.showAlert('Error al registrar', err.message, 'error');
@@ -1811,12 +2260,15 @@ const App = {
     document.getElementById('edit-p-peso').value = p.peso_nacer ?? '';
     document.getElementById('edit-p-sem-gest').value = p.sem_gest ?? '';
     document.getElementById('edit-p-distrito').value = p.distrito || 'SAN SEBASTIAN';
-    document.getElementById('edit-p-comunidad').value = p.comunidad || '';
+    this.populateSectorSelect('edit-p-comunidad', p.eess_id || SupaApi.perfil?.eess_id, p.comunidad || '');
+    if (document.getElementById('edit-p-referencia')) document.getElementById('edit-p-referencia').value = p.referencia || '';
+    if (document.getElementById('edit-p-map-link')) document.getElementById('edit-p-map-link').value = '';
     document.getElementById('edit-p-dni-madre').value = p.dni_madre || '';
     document.getElementById('edit-p-celular-madre').value = p.celular_madre || '';
     document.getElementById('edit-p-nombre-madre').value = p.nombres_madre || '';
     document.getElementById('edit-p-tipo-seguimiento').value = p.tipo_seguimiento || 'termino';
     document.getElementById('edit-paciente-dialog').classList.add('active');
+    setTimeout(() => this.initPickerMap('edit-p', p.latitud ?? null, p.longitud ?? null), 160);
   },
 
   async savePacienteEdited() {
@@ -1834,6 +2286,9 @@ const App = {
         sem_gest: document.getElementById('edit-p-sem-gest').value,
         distrito: document.getElementById('edit-p-distrito').value,
         comunidad: document.getElementById('edit-p-comunidad').value,
+        referencia: document.getElementById('edit-p-referencia')?.value || '',
+        latitud: document.getElementById('edit-p-lat')?.value || null,
+        longitud: document.getElementById('edit-p-lng')?.value || null,
         dni_madre: document.getElementById('edit-p-dni-madre').value,
         celular_madre: document.getElementById('edit-p-celular-madre').value,
         nombres_madre: document.getElementById('edit-p-nombre-madre').value,
@@ -1843,7 +2298,11 @@ const App = {
       await this.reloadData();
       this.selectedPaciente = updated;
       if (this.currentRoute === 'seguimiento-cred') this.openSeguimientoCredView(updated.id);
-      Utils.showToast('Datos del niño actualizados', 'success');
+      if (updated._missingGeoColumns) {
+        Utils.showToast('Datos actualizados (falta ejecutar ALTER TABLE para guardar GPS/referencia)', 'warning');
+      } else {
+        Utils.showToast('Datos del niño actualizados', 'success');
+      }
     } catch (err) {
       Utils.showAlert('Error', err.message, 'error');
     }
@@ -2247,8 +2706,80 @@ const App = {
             <button class="btn btn-soft btn-sm" onclick="App.promptResetUserPassword('${u.id}', '${String(u.usuario).replace(/'/g, "\\'")}')">🔑 Restablecer Clave</button>
           </td>
         </tr>`).join('');
+
+      // Poblar selector de E.E.S.S. para gestionar Sectores / Comunidades
+      const secEessSel = document.getElementById('admin-sector-eess-select');
+      if (secEessSel) {
+        const prev = secEessSel.value;
+        secEessSel.innerHTML = SupaApi.allEess.map(e => `<option value="${e.id}">${e.nombre}</option>`).join('');
+        if (prev && SupaApi.allEess.some(e => e.id === prev)) secEessSel.value = prev;
+      }
+      await SupaApi.loadSectores();
+      this.renderAdminSectores();
     } catch (err) {
       Utils.showAlert('Error en Panel Admin', err.message, 'error');
+    }
+  },
+
+  renderAdminSectores() {
+    const eessId = document.getElementById('admin-sector-eess-select')?.value;
+    const wrap = document.getElementById('admin-sectores-list');
+    if (!wrap) return;
+    const list = SupaApi.getSectoresByEess(eessId);
+    if (list.length === 0) {
+      wrap.innerHTML = '<span style="font-size:13px; color:var(--slate-500);">Aún no hay sectores registrados para este establecimiento. Agrega uno arriba (o verifica haber ejecutado el SQL de la tabla <code>sectores</code>).</span>';
+      return;
+    }
+    wrap.innerHTML = list.map(s => {
+      const safeName = String(s.nombre).replace(/'/g, "\\'");
+      return `<span class="admin-sector-chip">📍 ${s.nombre}<button type="button" class="admin-sector-del" title="Eliminar sector" onclick="App.deleteAdminSector('${s.id}', '${safeName}')">&times;</button></span>`;
+    }).join('');
+  },
+
+  async addAdminSector() {
+    if (!SupaApi.isAdmin()) return;
+    const eessId = document.getElementById('admin-sector-eess-select')?.value;
+    const input = document.getElementById('admin-sector-input');
+    const raw = (input?.value || '').trim();
+    if (!eessId || !raw) {
+      Utils.showToast('Selecciona un E.E.S.S. e ingresa al menos un sector', 'warning');
+      return;
+    }
+    const items = raw.split(',').map(x => x.trim()).filter(Boolean);
+    let ok = 0;
+    try {
+      for (const name of items) {
+        await SupaApi.addSector(eessId, name);
+        ok++;
+      }
+      input.value = '';
+      this.renderAdminSectores();
+      this.populateCommunities();
+      Utils.showToast(`${ok} sector(es) agregado(s)`, 'success');
+    } catch (err) {
+      Utils.showAlert('Error al agregar sector', err.message, 'error');
+    }
+  },
+
+  async deleteAdminSector(id, nombre) {
+    if (!SupaApi.isAdmin()) return;
+    const ok = await Swal.fire({
+      title: '¿Eliminar sector?',
+      html: `Se quitará <strong>${nombre}</strong> de la lista desplegable del establecimiento.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#e11d48'
+    });
+    if (!ok.isConfirmed) return;
+    try {
+      await SupaApi.deleteSector(id);
+      this.renderAdminSectores();
+      this.populateCommunities();
+      Utils.showToast('Sector eliminado', 'success');
+    } catch (err) {
+      Utils.showAlert('Error', err.message, 'error');
     }
   },
 

@@ -51,6 +51,9 @@ create table if not exists public.pacientes (
   fecha_nacimiento date,
   distrito text default 'SAN SEBASTIAN',
   comunidad text default '',
+  referencia text default '',
+  latitud double precision,
+  longitud double precision,
   dni_madre text default '',
   nombres_madre text default '',
   celular_madre text default '',
@@ -58,6 +61,25 @@ create table if not exists public.pacientes (
   fecha_registro timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- 1.3b Sectores / Comunidades estandarizados por E.E.S.S. (administrado solo por Admin)
+create table if not exists public.sectores (
+  id uuid primary key default gen_random_uuid(),
+  eess_id uuid not null references public.establecimientos(id) on delete cascade,
+  nombre text not null,
+  activo boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (eess_id, nombre)
+);
+create index if not exists idx_sectores_eess on public.sectores(eess_id);
+alter table public.sectores enable row level security;
+drop policy if exists sectores_select on public.sectores;
+create policy sectores_select on public.sectores for select to authenticated using (true);
+drop policy if exists sectores_admin_all on public.sectores;
+create policy sectores_admin_all on public.sectores for all to authenticated
+  using (exists (select 1 from public.perfiles p where p.id = auth.uid() and p.rol = 'admin'))
+  with check (exists (select 1 from public.perfiles p where p.id = auth.uid() and p.rol = 'admin'));
+grant select, insert, update, delete on table public.sectores to authenticated;
 
 create index if not exists idx_pacientes_eess on public.pacientes(eess_id);
 create index if not exists idx_pacientes_nombres on public.pacientes(nombres);

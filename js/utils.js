@@ -146,6 +146,59 @@ const Utils = {
     return numbers;
   },
 
+  // Verificar si un paciente tiene coordenadas GPS exactas guardadas
+  hasExactCoords(paciente) {
+    if (!paciente) return false;
+    const lat = Number(paciente.latitud);
+    const lng = Number(paciente.longitud);
+    return paciente.latitud != null && paciente.latitud !== '' &&
+      paciente.longitud != null && paciente.longitud !== '' &&
+      Number.isFinite(lat) && Number.isFinite(lng) &&
+      Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  },
+
+  // Extraer latitud y longitud desde texto libre o link de Google Maps / WhatsApp
+  parseGoogleMapsCoords(raw) {
+    if (!raw) return null;
+    const str = String(raw).trim();
+    if (!str) return null;
+
+    const patterns = [
+      /[?&](?:q|ll|destination|center)=(-?\d{1,2}\.\d+)[,\s]+(-?\d{1,3}\.\d+)/i,
+      /@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/,
+      /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/,
+      /(-?\d{1,2}\.\d{3,})[,\s;]+(-?\d{1,3}\.\d{3,})/
+    ];
+    for (const re of patterns) {
+      const m = str.match(re);
+      if (m) {
+        const lat = parseFloat(m[1]);
+        const lng = parseFloat(m[2]);
+        if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+        }
+      }
+    }
+    return null;
+  },
+
+  // Construir URL de Google Maps (coordenadas exactas o búsqueda por dirección de respaldo)
+  getGoogleMapsUrl(paciente) {
+    if (this.hasExactCoords(paciente)) {
+      const lat = Number(paciente.latitud).toFixed(6);
+      const lng = Number(paciente.longitud).toFixed(6);
+      return `https://www.google.com/maps?q=${lat},${lng}`;
+    }
+    const parts = [
+      paciente?.referencia,
+      paciente?.comunidad,
+      paciente?.distrito || 'SAN SEBASTIAN',
+      'Cusco',
+      'Peru'
+    ].map(x => String(x || '').trim()).filter(Boolean);
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(parts.join(', '))}`;
+  },
+
   // Generar ID temporal corto
   generateTempId() {
     return 'TEMP-' + Math.random().toString(36).substr(2, 9).toUpperCase();

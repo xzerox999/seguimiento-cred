@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,7 +9,8 @@
   <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
   <!-- Librerías externas -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -16,6 +18,7 @@
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 </head>
+
 <body>
 
   <!-- ==================== PANTALLA DE LOGIN ==================== -->
@@ -31,12 +34,16 @@
       <div class="login-hero">
         <div class="login-brand">
           <div class="brand-badge">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+            </svg>
           </div>
-          <span>CRED Multi-Red</span>
+          <span>Seguimiento Niño</span>
         </div>
         <h1>Seguimiento Integral Infantil en <span>Tiempo Real</span></h1>
-        <p>Plataforma unificada para los 6 establecimientos de salud. Control CRED, vacunación, visitas domiciliarias y recuperación de anemia desde un solo lugar.</p>
+        <p>Plataforma unificada para los 6 establecimientos de salud. Control CRED, vacunación, visitas domiciliarias y
+          recuperación de anemia desde un solo lugar.</p>
         <div id="login-svg-slot" class="login-svg-slot"></div>
         <div class="login-pills">
           <span class="pill">⚡ Guardado instantáneo</span>
@@ -53,7 +60,8 @@
         </div>
 
         <div id="config-warning-banner" class="alert-banner warning" style="display: none;">
-          <strong>⚙️ Falta configurar Supabase:</strong> Edita <code>js/config.js</code> y pega tu <code>SUPABASE_URL</code> y <code>anonKey</code>.
+          <strong>⚙️ Falta configurar Supabase:</strong> Edita <code>js/config.js</code> y pega tu
+          <code>SUPABASE_URL</code> y <code>anonKey</code>.
         </div>
 
         <form id="login-form" autocomplete="on">
@@ -61,9 +69,13 @@
             <label for="login-usuario">Usuario</label>
             <div class="input-with-icon">
               <span class="input-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
               </span>
-              <input type="text" id="login-usuario" placeholder="Ej: admin o sansebastian" required autocomplete="username">
+              <input type="text" id="login-usuario" placeholder="Ej: admin o sansebastian" required
+                autocomplete="username">
             </div>
           </div>
 
@@ -71,16 +83,24 @@
             <label for="login-password">Contraseña</label>
             <div class="input-with-icon">
               <span class="input-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="11" width="18" height="11" rx="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
               </span>
-              <input type="password" id="login-password" placeholder="Tu contraseña" required autocomplete="current-password">
-              <button type="button" class="toggle-pwd-btn" id="toggle-pwd-btn" title="Mostrar/Ocultar contraseña">👁️</button>
+              <input type="password" id="login-password" placeholder="Tu contraseña" required
+                autocomplete="current-password">
+              <button type="button" class="toggle-pwd-btn" id="toggle-pwd-btn"
+                title="Mostrar/Ocultar contraseña">👁️</button>
             </div>
           </div>
 
           <button type="submit" class="btn btn-primary btn-block btn-lg" id="login-submit-btn">
             <span>Ingresar al Sistema</span>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="5" y1="12" x2="19" y2="12" />
+              <polyline points="12 5 19 12 12 19" />
+            </svg>
           </button>
         </form>
 
@@ -101,10 +121,13 @@
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
         <div class="brand-badge">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+          </svg>
         </div>
         <div class="brand-text">
-          <div class="brand-title">CRED Multi-Red</div>
+          <div class="brand-title">Seguimiento Niño</div>
           <div class="brand-sub" id="sidebar-eess-name">Cargando...</div>
         </div>
         <button class="sidebar-close-btn" id="sidebar-close-btn" aria-label="Cerrar menú">&times;</button>
@@ -125,7 +148,8 @@
             <a href="#dashboard"><span class="nav-ico">📊</span><span class="nav-txt">Panel Principal</span></a>
           </li>
           <li class="menu-item" data-route="agenda">
-            <a href="#agenda"><span class="nav-ico">📅</span><span class="nav-txt">Alertas y Agenda</span><span class="nav-badge" id="nav-alert-count" style="display:none;">0</span></a>
+            <a href="#agenda"><span class="nav-ico">📅</span><span class="nav-txt">Alertas y Agenda</span><span
+                class="nav-badge" id="nav-alert-count" style="display:none;">0</span></a>
           </li>
           <li class="menu-item" data-route="registro-paciente">
             <a href="#registro-paciente"><span class="nav-ico">👶</span><span class="nav-txt">Registrar Niño</span></a>
@@ -163,7 +187,11 @@
       <header class="topbar">
         <div class="topbar-left">
           <button class="hamburger-btn" id="hamburger-btn" aria-label="Abrir menú">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
           </button>
           <div class="topbar-breadcrumb">
             <span class="live-dot" title="Conectado en tiempo real"></span>
@@ -246,9 +274,19 @@
           <div class="card filter-card">
             <div class="filter-row">
               <span class="filter-label">🔍 Filtros:</span>
-              <select id="filter-tipo"><option value="all">Todos los Programas</option><option value="termino">A Término</option><option value="bpn">BPN / Prematuros</option></select>
-              <select id="filter-sexo"><option value="all">Todos los Sexos</option><option value="M">Masculino (M)</option><option value="F">Femenino (F)</option></select>
-              <select id="filter-comunidad"><option value="all">Todas las Comunidades</option></select>
+              <select id="filter-tipo">
+                <option value="all">Todos los Programas</option>
+                <option value="termino">A Término</option>
+                <option value="bpn">BPN / Prematuros</option>
+              </select>
+              <select id="filter-sexo">
+                <option value="all">Todos los Sexos</option>
+                <option value="M">Masculino (M)</option>
+                <option value="F">Femenino (F)</option>
+              </select>
+              <select id="filter-comunidad">
+                <option value="all">Todas las Comunidades</option>
+              </select>
               <select id="filter-etapa">
                 <option value="all">Todas las Etapas</option>
                 <option value="rn">Recién Nacido (&lt; 1m)</option>
@@ -399,9 +437,15 @@
           <div class="card wizard-card">
             <div class="wizard-steps">
               <div class="wizard-line" id="wizard-line"></div>
-              <div class="step-item active" data-step="1"><div class="step-dot">1</div><span>Datos del Niño</span></div>
-              <div class="step-item" data-step="2"><div class="step-dot">2</div><span>Datos de la Madre</span></div>
-              <div class="step-item" data-step="3"><div class="step-dot">3</div><span>Clasificación CRED</span></div>
+              <div class="step-item active" data-step="1">
+                <div class="step-dot">1</div><span>Datos del Niño</span>
+              </div>
+              <div class="step-item" data-step="2">
+                <div class="step-dot">2</div><span>Datos de la Madre</span>
+              </div>
+              <div class="step-item" data-step="3">
+                <div class="step-dot">3</div><span>Clasificación CRED</span>
+              </div>
             </div>
 
             <form id="registro-paciente-form" onsubmit="return false;">
@@ -487,7 +531,9 @@
                   </div>
                 </div>
                 <div class="info-callout">
-                  💡 <strong>Clasificación automática:</strong> si el peso al nacer es menor a <code>2.500 kg</code> o tiene menos de <code>37</code> semanas de gestación, te sugerimos clasificarlo como <strong>BPN / Prematuro</strong>.
+                  💡 <strong>Clasificación automática:</strong> si el peso al nacer es menor a <code>2.500 kg</code> o
+                  tiene menos de <code>37</code> semanas de gestación, te sugerimos clasificarlo como <strong>BPN /
+                    Prematuro</strong>.
                 </div>
               </div>
 
@@ -504,7 +550,8 @@
           <div class="page-header-row">
             <div>
               <h1 class="page-h1">📈 Seguimiento CRED</h1>
-              <p class="page-sub">Usa <strong>Registro Rápido</strong> para guardar todo un control mensual en segundos.</p>
+              <p class="page-sub">Usa <strong>Registro Rápido</strong> para guardar todo un control mensual en segundos.
+              </p>
             </div>
             <div class="header-btn-group">
               <button class="btn btn-primary" id="btn-open-batch-cred">⚡ Registro Rápido del Mes</button>
@@ -521,7 +568,8 @@
               <button class="btn btn-soft btn-sm" id="btn-open-antropo">➕ Registrar Peso / Talla</button>
             </div>
             <div id="growth-empty-hint" style="font-size:13px; color:var(--slate-500); padding: 6px 0;">
-              Aún no hay mediciones registradas para este niño. Pulsa <strong>➕ Registrar Peso / Talla</strong> para ver su evolución.
+              Aún no hay mediciones registradas para este niño. Pulsa <strong>➕ Registrar Peso / Talla</strong> para ver
+              su evolución.
             </div>
             <div class="growth-grid" id="growth-charts-wrap" style="display:none;">
               <div class="chart-wrap" style="height:210px;"><canvas id="chart-peso-paciente"></canvas></div>
@@ -546,7 +594,8 @@
           <div class="page-header-row">
             <div>
               <h1 class="page-h1">🩸 Anemia y Suplementación</h1>
-              <p class="page-sub">Tratamiento, controles de hemoglobina y suplementación preventiva post-recuperación.</p>
+              <p class="page-sub">Tratamiento, controles de hemoglobina y suplementación preventiva post-recuperación.
+              </p>
             </div>
             <a href="#dashboard" class="btn btn-outline">⬅️ Volver</a>
           </div>
@@ -569,7 +618,8 @@
           <div class="page-header-row no-print">
             <div>
               <h1 class="page-h1">📘 Carnet de Atención Integral (OMS / MINSA)</h1>
-              <p class="page-sub">Curvas oficiales de crecimiento OMS (-3 a +3 DE) con diagnóstico nutricional automático.</p>
+              <p class="page-sub">Curvas oficiales de crecimiento OMS (-3 a +3 DE) con diagnóstico nutricional
+                automático.</p>
             </div>
             <div class="header-btn-group">
               <button class="btn btn-soft btn-sm" id="btn-carnet-add-med">➕ Registrar Peso / Talla</button>
@@ -641,7 +691,8 @@
           <div class="card">
             <div id="reportes-stats-container"></div>
             <div class="header-btn-group mt-4">
-              <button class="btn btn-primary btn-lg" id="export-excel-btn">📥 Descargar Excel Completo (CRED + Anemia)</button>
+              <button class="btn btn-primary btn-lg" id="export-excel-btn">📥 Descargar Excel Completo (CRED +
+                Anemia)</button>
             </div>
           </div>
         </section>
@@ -708,7 +759,8 @@
           <div class="page-header-row">
             <div>
               <h1 class="page-h1">🛡️ Registro de Auditoría</h1>
-              <p class="page-sub">Historial de eliminaciones, transferencias entre sedes y creación de establecimientos.</p>
+              <p class="page-sub">Historial de eliminaciones, transferencias entre sedes y creación de establecimientos.
+              </p>
             </div>
           </div>
           <div class="card">
@@ -765,7 +817,9 @@
         </div>
         <div class="form-group" id="modal-valor-select-group" style="display:none;">
           <label for="modal-valor-select">Resultado *</label>
-          <select id="modal-valor-select"><option value="">Seleccione...</option></select>
+          <select id="modal-valor-select">
+            <option value="">Seleccione...</option>
+          </select>
         </div>
         <div class="form-group" id="modal-valor-text-group">
           <label for="modal-valor" id="modal-valor-label">Valor / Nota</label>
@@ -852,17 +906,26 @@
         <div class="form-grid">
           <div class="form-group"><label>HC *</label><input type="text" id="edit-p-hc" required></div>
           <div class="form-group"><label>DNI / CNV</label><input type="text" id="edit-p-dni" disabled></div>
-          <div class="form-group col-span-2"><label>Nombres y Apellidos *</label><input type="text" id="edit-p-nombres" required></div>
+          <div class="form-group col-span-2"><label>Nombres y Apellidos *</label><input type="text" id="edit-p-nombres"
+              required></div>
           <div class="form-group"><label>F. Nacimiento *</label><input type="date" id="edit-p-fecha-nac" required></div>
-          <div class="form-group"><label>Sexo *</label><select id="edit-p-sexo" required><option value="M">M</option><option value="F">F</option></select></div>
-          <div class="form-group"><label>Peso nacer (kg)</label><input type="number" step="0.001" id="edit-p-peso"></div>
+          <div class="form-group"><label>Sexo *</label><select id="edit-p-sexo" required>
+              <option value="M">M</option>
+              <option value="F">F</option>
+            </select></div>
+          <div class="form-group"><label>Peso nacer (kg)</label><input type="number" step="0.001" id="edit-p-peso">
+          </div>
           <div class="form-group"><label>Sem. Gestación</label><input type="number" id="edit-p-sem-gest"></div>
           <div class="form-group"><label>Distrito</label><input type="text" id="edit-p-distrito"></div>
           <div class="form-group"><label>Comunidad</label><input type="text" id="edit-p-comunidad"></div>
           <div class="form-group"><label>DNI Madre</label><input type="text" id="edit-p-dni-madre" maxlength="8"></div>
           <div class="form-group"><label>Celular Madre</label><input type="tel" id="edit-p-celular-madre"></div>
-          <div class="form-group col-span-2"><label>Nombres Madre</label><input type="text" id="edit-p-nombre-madre"></div>
-          <div class="form-group col-span-2"><label>Tipo de Seguimiento *</label><select id="edit-p-tipo-seguimiento"><option value="termino">A Término</option><option value="bpn">BPN / Prematuros</option></select></div>
+          <div class="form-group col-span-2"><label>Nombres Madre</label><input type="text" id="edit-p-nombre-madre">
+          </div>
+          <div class="form-group col-span-2"><label>Tipo de Seguimiento *</label><select id="edit-p-tipo-seguimiento">
+              <option value="termino">A Término</option>
+              <option value="bpn">BPN / Prematuros</option>
+            </select></div>
         </div>
         <div class="dialog-actions">
           <button type="button" class="btn btn-outline dialog-cancel-btn">Cancelar</button>
@@ -881,15 +944,22 @@
       </div>
       <form id="new-eess-form" onsubmit="App.createNewEess(); return false;">
         <div class="form-grid">
-          <div class="form-group"><label>Código RENIPRESS *</label><input type="text" id="eess-renipress" placeholder="Ej: 00002650" required></div>
-          <div class="form-group"><label>Distrito *</label><input type="text" id="eess-distrito" value="SAN SEBASTIAN" required></div>
-          <div class="form-group col-span-2"><label>Nombre del Establecimiento *</label><input type="text" id="eess-nombre" placeholder="Ej: C.S. SAN JERONIMO" required></div>
-          <div class="form-group"><label>Usuario de Acceso *</label><input type="text" id="eess-usuario" placeholder="Ej: sanjeronimo" required></div>
-          <div class="form-group"><label>Contraseña Inicial * (mín. 6)</label><input type="text" id="eess-password" placeholder="Ej: sj2026" minlength="6" required></div>
-          <div class="form-group"><label>Clave para Borrar Atenciones</label><input type="text" id="eess-clave-borrado" value="s123" required></div>
+          <div class="form-group"><label>Código RENIPRESS *</label><input type="text" id="eess-renipress"
+              placeholder="Ej: 00002650" required></div>
+          <div class="form-group"><label>Distrito *</label><input type="text" id="eess-distrito" value="SAN SEBASTIAN"
+              required></div>
+          <div class="form-group col-span-2"><label>Nombre del Establecimiento *</label><input type="text"
+              id="eess-nombre" placeholder="Ej: C.S. SAN JERONIMO" required></div>
+          <div class="form-group"><label>Usuario de Acceso *</label><input type="text" id="eess-usuario"
+              placeholder="Ej: sanjeronimo" required></div>
+          <div class="form-group"><label>Contraseña Inicial * (mín. 6)</label><input type="text" id="eess-password"
+              placeholder="Ej: sj2026" minlength="6" required></div>
+          <div class="form-group"><label>Clave para Borrar Atenciones</label><input type="text" id="eess-clave-borrado"
+              value="s123" required></div>
         </div>
         <div class="info-callout">
-          ℹ️ Si ya desplegaste la Edge Function <code>admin-create-eess</code>, el usuario se crea automáticamente. Si no, el sistema guarda el establecimiento y te muestra los 2 pasos rápidos para crear su usuario.
+          ℹ️ Si ya desplegaste la Edge Function <code>admin-create-eess</code>, el usuario se crea automáticamente. Si
+          no, el sistema guarda el establecimiento y te muestra los 2 pasos rápidos para crear su usuario.
         </div>
         <div class="dialog-actions">
           <button type="button" class="btn btn-outline dialog-cancel-btn">Cancelar</button>
@@ -908,7 +978,8 @@
       </div>
       <div id="tutorial-body" class="tutorial-body"></div>
       <div class="dialog-actions">
-        <button class="btn btn-primary" onclick="document.getElementById('tutorial-dialog').classList.remove('active')">¡Entendido!</button>
+        <button class="btn btn-primary"
+          onclick="document.getElementById('tutorial-dialog').classList.remove('active')">¡Entendido!</button>
       </div>
     </div>
   </div>
@@ -955,7 +1026,8 @@
       <div id="mother-card-printable"></div>
       <div class="dialog-actions">
         <button class="btn btn-outline dialog-cancel-btn">Cerrar</button>
-        <a class="btn btn-secondary" id="mother-card-wa-btn" target="_blank" style="text-decoration:none; display:none;">📱 Enviar por WhatsApp</a>
+        <a class="btn btn-secondary" id="mother-card-wa-btn" target="_blank"
+          style="text-decoration:none; display:none;">📱 Enviar por WhatsApp</a>
         <button class="btn btn-primary" id="mother-card-print-btn">🖨️ Imprimir Tarjeta</button>
       </div>
     </div>
@@ -968,7 +1040,8 @@
         <div>🔍 Búsqueda Rápida de Niño</div>
         <button class="dialog-close">&times;</button>
       </div>
-      <input type="text" id="quick-search-input" placeholder="Escribe DNI, Nombres o HC..." style="width:100%; margin-bottom:12px;">
+      <input type="text" id="quick-search-input" placeholder="Escribe DNI, Nombres o HC..."
+        style="width:100%; margin-bottom:12px;">
       <div id="quick-search-results" class="quick-search-results"></div>
     </div>
   </div>
@@ -978,8 +1051,9 @@
     <div class="loading-card">
       <div class="loading-svg-wrap">
         <svg viewBox="0 0 120 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:110px;height:auto;">
-          <rect x="6" y="6" width="108" height="52" rx="14" fill="#f0fdfa" stroke="#99f6e4" stroke-width="2"/>
-          <path class="svg-ecg" d="M18 33 h20 l6-14 9 27 8-19 6 6 h35" stroke="#0f766e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="6" y="6" width="108" height="52" rx="14" fill="#f0fdfa" stroke="#99f6e4" stroke-width="2" />
+          <path class="svg-ecg" d="M18 33 h20 l6-14 9 27 8-19 6 6 h35" stroke="#0f766e" stroke-width="3.5"
+            stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </div>
       <h3 id="loading-title">Cargando datos en tiempo real...</h3>
@@ -1001,4 +1075,5 @@
   <script src="js/excel_export.js"></script>
   <script src="js/app.js"></script>
 </body>
+
 </html>

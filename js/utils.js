@@ -97,6 +97,55 @@ const Utils = {
     return reg.test(String(cnv).trim());
   },
 
+  // Extraer uno o varios celulares peruanos de 9 dígitos desde una cadena
+  // Soporta separados (espacio, coma, barra, guion) o concatenados sin separador (ej: 904845899913522415)
+  extractPhoneNumbers(raw) {
+    if (!raw) return [];
+    const str = String(raw).trim();
+    if (!str || str === 'None' || str === 'null' || str === '-') return [];
+
+    const numbers = [];
+    const seen = new Set();
+    const addNumber = (num) => {
+      if (!num || num.length !== 9) return;
+      if (!seen.has(num)) {
+        seen.add(num);
+        numbers.push(num);
+      }
+    };
+
+    const parts = str.split(/[\s,;/|]+/).filter(Boolean);
+    parts.forEach(part => {
+      let digits = part.replace(/\D/g, '');
+      if (!digits) return;
+      if (digits.length === 11 && digits.startsWith('519')) {
+        digits = digits.slice(2);
+      }
+      if (digits.length === 9) {
+        addNumber(digits);
+      } else if (digits.length > 9) {
+        for (let i = 0; i + 9 <= digits.length; i += 9) {
+          addNumber(digits.slice(i, i + 9));
+        }
+      }
+    });
+
+    // Respaldo si el único número tenía espacios internos (ej: "963 480 573")
+    if (numbers.length === 0) {
+      let allDigits = str.replace(/\D/g, '');
+      if (allDigits.length === 11 && allDigits.startsWith('519')) {
+        allDigits = allDigits.slice(2);
+      }
+      if (allDigits.length >= 9) {
+        for (let i = 0; i + 9 <= allDigits.length; i += 9) {
+          addNumber(allDigits.slice(i, i + 9));
+        }
+      }
+    }
+
+    return numbers;
+  },
+
   // Generar ID temporal corto
   generateTempId() {
     return 'TEMP-' + Math.random().toString(36).substr(2, 9).toUpperCase();

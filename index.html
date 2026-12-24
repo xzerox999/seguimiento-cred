@@ -751,6 +751,18 @@
           <label for="modal-fecha-real" id="modal-fecha-real-label">Fecha de Realización *</label>
           <input type="date" id="modal-fecha-real">
         </div>
+        <div class="form-group" id="modal-antropo-group" style="display:none;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label for="modal-peso">Peso (kg) *</label>
+              <input type="number" step="0.01" min="0.4" max="40" id="modal-peso" placeholder="Ej: 7.45">
+            </div>
+            <div class="form-group">
+              <label for="modal-talla">Talla (cm) *</label>
+              <input type="number" step="0.1" min="30" max="140" id="modal-talla" placeholder="Ej: 66.5">
+            </div>
+          </div>
+        </div>
         <div class="form-group" id="modal-valor-select-group" style="display:none;">
           <label for="modal-valor-select">Resultado *</label>
           <select id="modal-valor-select"><option value="">Seleccione...</option></select>

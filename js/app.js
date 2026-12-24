@@ -771,7 +771,7 @@ const App = {
     const summary = document.getElementById('agenda-summary');
     const emptySvg = document.getElementById('agenda-empty-svg');
 
-    // Chips de Visitas Domiciliarias agrupadas por Comunidad / Sector
+    // Chips de Visitas Domiciliarias agrupadas por Comunidad / Sector (compacto y desplegable)
     const chipsWrap = document.getElementById('agenda-com-chips');
     if (chipsWrap) {
       const allVisitas = this.computeAlerts(range, 'visitas', 'all', '');
@@ -782,13 +782,36 @@ const App = {
       });
       const sorted = Object.entries(byCom).sort((a, b) => b[1] - a[1]);
       if (sorted.length > 0) {
+        const MAX_CHIPS = 6;
+        const expanded = !!this.agendaComChipsExpanded;
+        const visibleChips = expanded ? sorted : sorted.slice(0, MAX_CHIPS);
+        const hiddenCount = Math.max(0, sorted.length - MAX_CHIPS);
+        const isFilteredByCom = com && com !== 'all';
+
+        const clearBtn = isFilteredByCom
+          ? `<button type="button" class="com-chip-toggle" onclick="App.clearAgendaComFilter()">✕ Quitar filtro</button>`
+          : '';
+        const toggleBtn = hiddenCount > 0
+          ? `<button type="button" class="com-chip-toggle" onclick="App.toggleAgendaComChips()">${expanded ? '🔼 Mostrar menos' : `🔽 Ver todas (${sorted.length})`}</button>`
+          : '';
+
         chipsWrap.style.display = 'block';
-        chipsWrap.innerHTML = `<div class="com-chips-title">🏠 Visitas domiciliarias por Comunidad / Sector (clic para filtrar):</div><div class="com-chips-bar">` +
-          sorted.map(([cName, cnt]) => {
+        chipsWrap.innerHTML =
+          `<div class="com-chips-header">` +
+            `<span class="com-chips-title">🏠 Visitas domiciliarias por Comunidad / Sector (${sorted.length} zonas — clic para filtrar):</span>` +
+            `<div class="com-chips-actions">${clearBtn}${toggleBtn}</div>` +
+          `</div>` +
+          `<div class="com-chips-bar ${expanded ? 'expanded' : ''}">` +
+          visibleChips.map(([cName, cnt]) => {
             const active = (com === cName && tipo === 'visitas') ? 'active' : '';
             const safeC = cName.replace(/'/g, "\\'");
-            return `<button type="button" class="com-chip ${active}" onclick="App.filterAgendaByComunidad('${safeC}')">${cName}<span class="com-chip-count">${cnt}</span></button>`;
-          }).join('') + `</div>`;
+            const safeTitle = cName.replace(/"/g, '&quot;');
+            return `<button type="button" class="com-chip ${active}" title="${safeTitle}" onclick="App.filterAgendaByComunidad('${safeC}')"><span class="com-chip-label">${cName}</span><span class="com-chip-count">${cnt}</span></button>`;
+          }).join('') +
+          (!expanded && hiddenCount > 0
+            ? `<button type="button" class="com-chip-toggle" onclick="App.toggleAgendaComChips()">+${hiddenCount} zonas más…</button>`
+            : '') +
+          `</div>`;
       } else {
         chipsWrap.style.display = 'none';
       }
@@ -804,17 +827,25 @@ const App = {
     emptySvg.style.display = 'none';
 
     const eessName = SupaApi.eess?.nombre || 'Establecimiento de Salud';
-    tbody.innerHTML = this.currentAlerts.slice(0, 150).map(a => {
+    tbody.innerHTML = this.currentAlerts.slice(0, 150).map((a, idx) => {
       const p = a.paciente;
       const age = Utils.calculateExactAge(p.fecha_nacimiento);
       const estado = a.diffDays < 0
         ? `<span class="badge badge-danger">🔴 Vencido ${Math.abs(a.diffDays)}d</span>`
         : (a.diffDays === 0 ? `<span class="badge badge-warning">🟡 HOY</span>` : `<span class="badge badge-info">🟢 En ${a.diffDays}d</span>`);
-      const phone = String(p.celular_madre || '').replace(/\D/g, '');
+      const phones = Utils.extractPhoneNumbers(p.celular_madre);
       const msg = encodeURIComponent(`Hola, le escribimos de ${eessName} (CRED) para recordarle "${a.act.name}" de ${p.nombres} programado para el ${Utils.formatDateToShow(a.fechaSug)}.`);
-      const telHtml = phone.length >= 9
-        ? `<div class="row-actions"><span>${phone}</span><a href="https://wa.me/51${phone.slice(-9)}?text=${msg}" target="_blank" class="btn btn-soft btn-sm">📱 WA</a></div>`
-        : `<span style="color:var(--slate-400);">${p.celular_madre || 'Sin cel.'}</span>`;
+      let telHtml = '';
+      if (phones.length === 1) {
+        telHtml = `<div class="row-actions"><span class="phone-list-text">${phones[0]}</span><a href="https://wa.me/51${phones[0]}?text=${msg}" target="_blank" class="btn btn-soft btn-sm">📱 WA</a></div>`;
+      } else if (phones.length > 1) {
+        telHtml = `<div class="phone-cell-stack">
+          <span class="phone-list-text">${phones.join('<br>')}</span>
+          <button type="button" class="btn btn-soft btn-sm" onclick="App.openWhatsAppPicker(${idx})">📱 WA <span class="phone-count-badge">${phones.length}</span></button>
+        </div>`;
+      } else {
+        telHtml = `<span style="color:var(--slate-400);">${p.celular_madre || 'Sin cel.'}</span>`;
+      }
       return `
         <tr>
           <td><strong>${p.nombres}</strong><br><span style="font-size:11.5px; color:var(--slate-500);">HC: ${p.hc || '-'} ${p.comunidad ? `| ${p.comunidad}` : ''}</span></td>
@@ -828,16 +859,86 @@ const App = {
     }).join('');
   },
 
+  toggleAgendaComChips() {
+    this.agendaComChipsExpanded = !this.agendaComChipsExpanded;
+    this.renderAgenda();
+  },
+
+  clearAgendaComFilter() {
+    const comSel = document.getElementById('agenda-filter-comunidad');
+    if (comSel) comSel.value = 'all';
+    this.renderAgenda();
+  },
+
   filterAgendaByComunidad(comunidad) {
     const tipoSel = document.getElementById('agenda-filter-tipo');
     const comSel = document.getElementById('agenda-filter-comunidad');
-    if (tipoSel) tipoSel.value = 'visitas';
-    if (comSel) {
-      const exists = [...comSel.options].some(o => o.value === comunidad);
-      if (exists) comSel.value = comunidad;
-      else comSel.value = 'all';
+    if (comSel && comSel.value === comunidad) {
+      comSel.value = 'all';
+    } else {
+      if (tipoSel) tipoSel.value = 'visitas';
+      if (comSel) {
+        const exists = [...comSel.options].some(o => o.value === comunidad);
+        if (exists) comSel.value = comunidad;
+        else comSel.value = 'all';
+      }
     }
     this.renderAgenda();
+  },
+
+  showMultiWhatsAppModal(title, subtitle, phones, encodedMsg) {
+    const itemsHtml = phones.map((num, i) => `
+      <div class="wa-picker-item">
+        <div>
+          <div class="wa-picker-num">📱 ${num}</div>
+          <div style="font-size:11.5px; color:var(--slate-500);">Celular #${i + 1}</div>
+        </div>
+        <a href="https://wa.me/51${num}?text=${encodedMsg}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Enviar</a>
+      </div>
+    `).join('');
+
+    Swal.fire({
+      title,
+      html: `
+        <div style="text-align:left; font-size:13px;">
+          <p style="color:var(--slate-600); margin:0 0 8px 0;">${subtitle}</p>
+          <div class="wa-picker-list">${itemsHtml}</div>
+          <p style="font-size:11px; color:var(--slate-500); margin:12px 0 0 0;">
+            💡 Si usas <strong>Enviar a todos</strong>, permite las ventanas emergentes en tu navegador para que se abran todos los chats.
+          </p>
+        </div>
+      `,
+      showCancelButton: true,
+      showConfirmButton: true,
+      confirmButtonText: `📤 Enviar a todos (${phones.length})`,
+      cancelButtonText: 'Cerrar',
+      confirmButtonColor: '#0f766e',
+      width: 460
+    }).then(res => {
+      if (res.isConfirmed) {
+        phones.forEach((num, i) => {
+          setTimeout(() => {
+            window.open(`https://wa.me/51${num}?text=${encodedMsg}`, '_blank', 'noopener');
+          }, i * 350);
+        });
+      }
+    });
+  },
+
+  openWhatsAppPicker(idx) {
+    const a = (this.currentAlerts || [])[idx];
+    if (!a) return;
+    const p = a.paciente;
+    const phones = Utils.extractPhoneNumbers(p.celular_madre);
+    if (phones.length === 0) return;
+    const eessName = SupaApi.eess?.nombre || 'Establecimiento de Salud';
+    const msg = encodeURIComponent(`Hola, le escribimos de ${eessName} (CRED) para recordarle "${a.act.name}" de ${p.nombres} programado para el ${Utils.formatDateToShow(a.fechaSug)}.`);
+    this.showMultiWhatsAppModal(
+      `Enviar WhatsApp (${phones.length} números)`,
+      `Paciente: <strong>${p.nombres}</strong><br>Actividad: <strong>${a.act.name}</strong> (${Utils.formatDateToShow(a.fechaSug)})`,
+      phones,
+      msg
+    );
   },
 
   // ==================== REGISTRO PACIENTE & DUPLICADOS ====================
@@ -1072,8 +1173,8 @@ const App = {
       </div>`;
 
     const waBtn = document.getElementById('mother-card-wa-btn');
-    const phone = String(p.celular_madre || '').replace(/\D/g, '');
-    if (phone.length >= 9) {
+    const phones = Utils.extractPhoneNumbers(p.celular_madre);
+    if (phones.length >= 1) {
       const doneVax = vaxList.filter(v => this.selectedPacienteCred.some(s => Utils.normalizeActName(s.actividad).startsWith(Utils.normalizeActName(v)) && s.fecha_realizada));
       const waMsg = encodeURIComponent(
         `Hola ${p.nombres_madre || ''}, resumen CRED de *${p.nombres}* (${eessName}):\n` +
@@ -1081,7 +1182,23 @@ const App = {
         `• Vacunas aplicadas (${doneVax.length}/${vaxList.length}): ${doneVax.join(', ') || 'Ninguna aún'}\n` +
         `• Próximo control: ${nextAlert ? `${nextAlert.act.name} (${Utils.formatDateToShow(nextAlert.fechaSug)})` : 'Al día'}`
       );
-      waBtn.href = `https://wa.me/51${phone.slice(-9)}?text=${waMsg}`;
+      if (phones.length === 1) {
+        waBtn.href = `https://wa.me/51${phones[0]}?text=${waMsg}`;
+        waBtn.onclick = null;
+        waBtn.textContent = '📱 Enviar por WhatsApp';
+      } else {
+        waBtn.href = '#';
+        waBtn.textContent = `📱 Enviar por WhatsApp (${phones.length})`;
+        waBtn.onclick = (ev) => {
+          ev.preventDefault();
+          this.showMultiWhatsAppModal(
+            `Enviar Tarjeta Madre (${phones.length} números)`,
+            `Paciente: <strong>${p.nombres}</strong>`,
+            phones,
+            waMsg
+          );
+        };
+      }
       waBtn.style.display = 'inline-flex';
     } else {
       waBtn.style.display = 'none';
@@ -1237,9 +1354,15 @@ const App = {
     return { name: actName, type: 'date', mes: mesControl };
   },
 
-  openControlModal(actName, mes, fechaProg) {
+  isCredControlActivity(actName) {
+    return Utils.normalizeActName(actName).includes('CRED');
+  },
+
+  async openControlModal(actName, mes, fechaProg) {
     const def = this.getActivityDef(mes, actName);
     const seg = this.selectedPacienteCred.find(s => Utils.normalizeActName(s.actividad) === Utils.normalizeActName(actName) && Utils.normalizeMesControl(s.mes_control) === Utils.normalizeMesControl(mes));
+    const isCredCtrl = this.isCredControlActivity(actName);
+
     document.getElementById('modal-actividad-title').innerText = actName;
     document.getElementById('modal-mes-control').value = mes;
     document.getElementById('modal-fecha-prog').value = fechaProg || '';
@@ -1248,6 +1371,9 @@ const App = {
 
     const fLbl = document.getElementById('modal-fecha-real-label');
     const fInp = document.getElementById('modal-fecha-real');
+    const antGrp = document.getElementById('modal-antropo-group');
+    const pesoInp = document.getElementById('modal-peso');
+    const tallaInp = document.getElementById('modal-talla');
     const selGrp = document.getElementById('modal-valor-select-group');
     const selInp = document.getElementById('modal-valor-select');
     const txtGrp = document.getElementById('modal-valor-text-group');
@@ -1277,6 +1403,24 @@ const App = {
       txtLbl.innerText = 'Valor / Nota (Opcional)';
       txtInp.value = seg?.valor || '';
     }
+
+    // Mostrar Peso y Talla OBLIGATORIOS en todos los controles CRED
+    if (antGrp) {
+      antGrp.style.display = isCredCtrl ? 'flex' : 'none';
+      pesoInp.value = '';
+      tallaInp.value = '';
+      if (isCredCtrl && fInp.value) {
+        try {
+          const ant = await SupaApi.fetchAntropometriaByPaciente(this.selectedPaciente.id);
+          const match = (ant.rows || []).find(r => String(r.fecha).split('T')[0] === fInp.value);
+          if (match) {
+            pesoInp.value = match.peso_kg ?? '';
+            tallaInp.value = match.talla_cm ?? '';
+          }
+        } catch (e) { /* ignore */ }
+      }
+    }
+
     document.getElementById('control-dialog').classList.add('active');
   },
 
@@ -1288,10 +1432,17 @@ const App = {
     const fechaReal = document.getElementById('modal-fecha-real').value;
     const valor = actType === 'select' ? document.getElementById('modal-valor-select').value : document.getElementById('modal-valor').value.trim();
     const obs = document.getElementById('modal-obs').value;
+    const isCredCtrl = this.isCredControlActivity(actName);
+    const peso = document.getElementById('modal-peso')?.value.trim();
+    const talla = document.getElementById('modal-talla')?.value.trim();
 
     if (actType === 'date' && !fechaReal) { Utils.showAlert('Fecha requerida', 'Indica la fecha de realización.', 'warning'); return; }
     if (actType === 'select' && !valor) { Utils.showAlert('Resultado requerido', 'Selecciona una opción.', 'warning'); return; }
     if (actType === 'text' && !valor && !fechaReal) { Utils.showAlert('Dato requerido', 'Ingresa un lugar o fecha.', 'warning'); return; }
+    if (isCredCtrl && (!peso || !talla || Number(peso) <= 0 || Number(talla) <= 0)) {
+      Utils.showAlert('Peso y Talla obligatorios', 'Para registrar un control CRED debes ingresar el Peso (kg) y la Talla (cm) del niño.', 'warning');
+      return;
+    }
 
     try {
       await SupaApi.upsertSeguimientoCred({
@@ -1303,12 +1454,24 @@ const App = {
         valor,
         observacion: obs
       });
+
+      if (isCredCtrl && fechaReal && peso && talla) {
+        await SupaApi.upsertAntropometria({
+          dni_paciente: this.selectedPaciente.id,
+          fecha: fechaReal,
+          peso_kg: Number(peso),
+          talla_cm: Number(talla),
+          observacion: `${mes} - ${actName}`
+        });
+        await this.loadGrowthCharts(this.selectedPaciente.id);
+      }
+
       document.getElementById('control-dialog').classList.remove('active');
       this.selectedPacienteCred = await SupaApi.fetchSeguimientoCredByPaciente(this.selectedPaciente.id);
       this.syncLocalCredAfterChange(this.selectedPaciente.id, this.selectedPacienteCred);
       this.renderCredTabs();
       this.renderTimelineCred(this.activeTimelineTab);
-      Utils.showToast('Guardado en Supabase (<200ms)', 'success');
+      Utils.showToast(isCredCtrl ? 'Control CRED, Peso y Talla guardados' : 'Guardado en Supabase (<200ms)', 'success');
     } catch (err) {
       Utils.showAlert('Error al guardar', err.message, 'error');
     }
@@ -1764,6 +1927,54 @@ const App = {
       return `<div class="vax-pill ${seg ? 'done' : 'pend'}">${seg ? '✅' : '⏳'} ${v}<div style="font-size:10px;font-weight:600;margin-top:2px;">${seg ? Utils.formatDateToShow(seg.fecha_realizada) : 'Pendiente'}</div></div>`;
     }).join('');
 
+    // Controles CRED realizados / clave
+    const credKeyList = [
+      { lbl: '1° RN', mes: 'RN', act: '1 CRED' },
+      { lbl: '2° RN', mes: 'RN', act: '2 CRED' },
+      { lbl: '3° RN', mes: 'RN', act: '3 CRED' },
+      { lbl: '1 Mes', mes: '1 MES', act: 'CRED 1' },
+      { lbl: '2 Meses', mes: '2 MESES', act: 'CRED 2' },
+      { lbl: '3 Meses', mes: '3 MESES', act: 'CRED 3' },
+      { lbl: '4 Meses', mes: '4 MESES', act: 'CRED 4' },
+      { lbl: '6 Meses', mes: '6 MESES', act: 'CRED 5' },
+      { lbl: '7 Meses', mes: '7 MESES', act: 'CRED 6' },
+      { lbl: '9 Meses', mes: '9 MESES', act: 'CRED 7' },
+      { lbl: '1 Año (1°)', mes: '12 MESES', act: 'CRED 1' },
+      { lbl: '1a 3m (2°)', mes: '15 MESES', act: 'CRED 2' },
+      { lbl: '1a 6m (3°)', mes: '18 MESES', act: 'CRED 3' },
+      { lbl: '1a 9m (4°)', mes: '21 MESES', act: 'CRED 4' },
+      { lbl: '2 Años (1°)', mes: '24 MESES', act: 'CRED 1' },
+      { lbl: '2a 6m (2°)', mes: '30 MESES', act: 'CRED 2' },
+      { lbl: '3 Años (1°)', mes: '36 MESES', act: 'CRED 1' },
+      { lbl: '3a 6m (2°)', mes: '42 MESES', act: 'CRED 2' },
+      { lbl: '4 Años (1°)', mes: '48 MESES', act: 'CRED 1' },
+      { lbl: '4a 6m (2°)', mes: '54 MESES', act: 'CRED 2' }
+    ];
+    const credHtml = credKeyList.map(c => {
+      const seg = credRows.find(s => Utils.normalizeMesControl(s.mes_control) === c.mes && Utils.normalizeActName(s.actividad).startsWith(c.act) && s.fecha_realizada);
+      return `<div class="vax-pill ${seg ? 'done' : 'pend'}">${seg ? '✅' : '⏳'} ${c.lbl}<div style="font-size:10px;font-weight:600;margin-top:2px;">${seg ? Utils.formatDateToShow(seg.fecha_realizada) : 'Pend.'}</div></div>`;
+    }).join('');
+
+    // Dosajes de Hemoglobina (CRED + Anemia)
+    const hbItems = [
+      ...credRows.filter(s => Utils.normalizeActName(s.actividad).includes('DOSAJE') && (s.fecha_realizada || s.valor))
+        .map(s => ({ lbl: `${s.mes_control} — ${s.actividad}`, fecha: s.fecha_realizada, val: s.valor })),
+      ...anemiaRows.filter(s => Utils.normalizeActName(s.actividad).includes('DOSAJE HB') && (s.fecha_realizada || s.valor))
+        .map(s => ({ lbl: `${s.ciclo}`, fecha: s.fecha_realizada, val: s.valor }))
+    ];
+    const hbHtml = hbItems.length
+      ? hbItems.map(h => `<div class="vax-pill done">🩸 ${h.lbl}<div style="font-size:10px;font-weight:600;margin-top:2px;">${h.fecha ? Utils.formatDateToShow(h.fecha) : ''}${h.val ? ` • ${h.val}` : ''}</div></div>`).join('')
+      : '<span style="font-size:12px;color:var(--slate-500);">Sin dosajes de Hb registrados aún.</span>';
+
+    // Suplementación (Hierro SF / PO y Vitamina A)
+    const supItems = credRows.filter(s => {
+      const n = Utils.normalizeActName(s.actividad);
+      return (n.includes('HIERRO') || n.includes('VITAMINA')) && (s.fecha_realizada || s.valor);
+    }).map(s => ({ lbl: `${s.mes_control} — ${s.actividad}`, fecha: s.fecha_realizada, val: s.valor }));
+    const supHtml = supItems.length
+      ? supItems.map(x => `<div class="vax-pill done">💊 ${x.lbl}<div style="font-size:10px;font-weight:600;margin-top:2px;">${x.fecha ? Utils.formatDateToShow(x.fecha) : x.val}</div></div>`).join('')
+      : '<span style="font-size:12px;color:var(--slate-500);">Sin suplementación registrada aún.</span>';
+
     // Tamizajes neonatales
     const findCredVal = (kw) => {
       const s = credRows.find(x => Utils.normalizeActName(x.actividad).includes(Utils.normalizeActName(kw)) && (x.fecha_realizada || x.valor));
@@ -1814,9 +2025,25 @@ const App = {
         </div>
       </div>
 
-      <div class="carnet-box">
+      <div class="carnet-box" style="margin-bottom:10px;">
         <h4>Esquema de Vacunación (con fecha de aplicación)</h4>
         <div class="vax-grid">${vaxHtml}</div>
+      </div>
+
+      <div class="carnet-box" style="margin-bottom:10px;">
+        <h4>Controles CRED (RN, 1–11 meses y 1–4 años)</h4>
+        <div class="vax-grid">${credHtml}</div>
+      </div>
+
+      <div class="carnet-info-grid" style="margin-bottom:0;">
+        <div class="carnet-box">
+          <h4>Dosajes de Hemoglobina (Hb)</h4>
+          <div class="vax-grid">${hbHtml}</div>
+        </div>
+        <div class="carnet-box">
+          <h4>Suplementación (Hierro / Vitamina A)</h4>
+          <div class="vax-grid">${supHtml}</div>
+        </div>
       </div>
     `;
 
@@ -1876,6 +2103,8 @@ const App = {
       borderWidth: d.width,
       borderDash: d.dash,
       pointRadius: 0,
+      pointHitRadius: 0,
+      showLine: true,
       fill: false,
       tension: 0.35
     }));

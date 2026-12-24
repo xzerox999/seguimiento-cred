@@ -673,20 +673,61 @@ input:disabled { background: var(--slate-100); color: var(--slate-500); cursor: 
 
 /* ==================== CHIPS DE COMUNIDAD (AGENDA) ==================== */
 .com-chips-wrap { margin-bottom: 14px; }
-.com-chips-title { font-size: 12.5px; font-weight: 700; color: var(--slate-500); margin-bottom: 8px; }
+.com-chips-header {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 8px; margin-bottom: 8px;
+}
+.com-chips-title { font-size: 12.5px; font-weight: 700; color: var(--slate-500); margin: 0; }
+.com-chips-actions { display: inline-flex; align-items: center; gap: 6px; }
 .com-chips-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.com-chips-bar.expanded {
+  max-height: 220px; overflow-y: auto;
+  padding: 10px; border-radius: 12px;
+  border: 1px solid var(--slate-200);
+  background: var(--slate-50);
+}
 .com-chip {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+  padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
   background: var(--primary-tint); color: var(--primary-dark);
   border: 1px solid var(--primary-soft); cursor: pointer; transition: var(--transition);
+  max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.com-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .com-chip:hover { background: var(--primary-soft); transform: translateY(-1px); }
 .com-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 .com-chip-count {
-  background: rgba(15, 118, 110, 0.16); padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 800;
+  background: rgba(15, 118, 110, 0.16); padding: 1px 7px; border-radius: 999px;
+  font-size: 11px; font-weight: 800; flex-shrink: 0;
 }
 .com-chip.active .com-chip-count { background: rgba(255,255,255,0.28); color: #fff; }
+.com-chip-toggle {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+  background: #fff; color: var(--slate-600);
+  border: 1px dashed var(--slate-300); cursor: pointer; transition: var(--transition);
+}
+.com-chip-toggle:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-tint); }
+.phone-cell-stack { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.phone-list-text { font-size: 12px; line-height: 1.35; font-variant-numeric: tabular-nums; color: var(--slate-700); }
+.phone-count-badge {
+  display: inline-block; font-size: 10.5px; font-weight: 700;
+  padding: 1px 6px; border-radius: 999px;
+  background: var(--primary-tint); color: var(--primary-dark);
+}
+body.dark-mode .com-chips-bar.expanded { background: rgba(15,23,42,0.55); border-color: var(--slate-700); }
+body.dark-mode .com-chip-toggle { background: rgba(30,41,59,0.7); color: var(--slate-200); border-color: var(--slate-600); }
+body.dark-mode .phone-list-text { color: var(--slate-200); }
+body.dark-mode .phone-count-badge { background: rgba(13,148,136,0.2); color: #99f6e4; }
+.wa-picker-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.wa-picker-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--slate-200); background: var(--slate-50);
+}
+.wa-picker-num { font-size: 14px; font-weight: 800; color: var(--slate-800); font-variant-numeric: tabular-nums; }
+body.dark-mode .wa-picker-item { background: rgba(30,41,59,0.7); border-color: var(--slate-700); }
+body.dark-mode .wa-picker-num { color: var(--slate-100); }
 
 /* ==================== CURVA DE CRECIMIENTO (2 MINI-GRÁFICAS) ==================== */
 .growth-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }

@@ -1094,12 +1094,17 @@ const App = {
     }
   },
 
-  openAntropoModal() {
-    document.getElementById('antropo-fecha').value = Utils.formatDateToInput(new Date().toISOString());
-    document.getElementById('antropo-peso').value = '';
-    document.getElementById('antropo-talla').value = '';
-    document.getElementById('antropo-obs').value = '';
+  openAntropoModal(prefill = null) {
+    const fecha = (prefill && prefill.fecha) ? Utils.formatDateToInput(prefill.fecha) : Utils.formatDateToInput(new Date().toISOString());
+    document.getElementById('antropo-fecha').value = fecha;
+    document.getElementById('antropo-peso').value = (prefill && prefill.peso != null && prefill.peso !== '') ? prefill.peso : '';
+    document.getElementById('antropo-talla').value = (prefill && prefill.talla != null && prefill.talla !== '') ? prefill.talla : '';
+    document.getElementById('antropo-obs').value = (prefill && prefill.obs) ? prefill.obs : '';
     document.getElementById('antropo-dialog').classList.add('active');
+  },
+
+  openAntropoForControl(fechaIso, peso = '', talla = '', obs = '') {
+    this.openAntropoModal({ fecha: fechaIso, peso, talla, obs });
   },
 
   async saveAntropoModal() {
@@ -1927,7 +1932,13 @@ const App = {
       return `<div class="vax-pill ${seg ? 'done' : 'pend'}">${seg ? '✅' : '⏳'} ${v}<div style="font-size:10px;font-weight:600;margin-top:2px;">${seg ? Utils.formatDateToShow(seg.fecha_realizada) : 'Pendiente'}</div></div>`;
     }).join('');
 
-    // Controles CRED realizados / clave
+    // Controles CRED realizados / clave (con indicador de Peso y Talla)
+    const medByDate = new Map();
+    meds.forEach(m => {
+      const k = Utils.formatDateToInput(m.fecha);
+      if (k) medByDate.set(k, m);
+    });
+
     const credKeyList = [
       { lbl: '1° RN', mes: 'RN', act: '1 CRED' },
       { lbl: '2° RN', mes: 'RN', act: '2 CRED' },
@@ -1950,10 +1961,44 @@ const App = {
       { lbl: '4 Años (1°)', mes: '48 MESES', act: 'CRED 1' },
       { lbl: '4a 6m (2°)', mes: '54 MESES', act: 'CRED 2' }
     ];
+    let credDoneCount = 0;
+    let credMissingPtCount = 0;
     const credHtml = credKeyList.map(c => {
       const seg = credRows.find(s => Utils.normalizeMesControl(s.mes_control) === c.mes && Utils.normalizeActName(s.actividad).startsWith(c.act) && s.fecha_realizada);
-      return `<div class="vax-pill ${seg ? 'done' : 'pend'}">${seg ? '✅' : '⏳'} ${c.lbl}<div style="font-size:10px;font-weight:600;margin-top:2px;">${seg ? Utils.formatDateToShow(seg.fecha_realizada) : 'Pend.'}</div></div>`;
+      if (!seg) {
+        return `<div class="vax-pill pend">⏳ ${c.lbl}<div style="font-size:10px;font-weight:600;margin-top:2px;">Pend.</div></div>`;
+      }
+      credDoneCount++;
+      const fKey = Utils.formatDateToInput(seg.fecha_realizada);
+      const med = medByDate.get(fKey);
+      const hasPeso = med && med.peso_kg !== null && med.peso_kg !== '' && !isNaN(Number(med.peso_kg));
+      const hasTalla = med && med.talla_cm !== null && med.talla_cm !== '' && !isNaN(Number(med.talla_cm));
+      const pesoArg = hasPeso ? String(med.peso_kg) : '';
+      const tallaArg = hasTalla ? String(med.talla_cm) : '';
+      const obsArg = (med && med.observacion ? String(med.observacion) : '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ');
+      const onClickAttr = `onclick="App.openAntropoForControl('${fKey}','${pesoArg}','${tallaArg}','${obsArg}')"`;
+
+      if (hasPeso && hasTalla) {
+        return `<div class="vax-pill done clickable" ${onClickAttr} title="Clic para editar Peso y Talla de ${c.lbl}">` +
+          `✅ ${c.lbl}` +
+          `<div style="font-size:10px;font-weight:600;margin-top:2px;">${Utils.formatDateToShow(seg.fecha_realizada)}</div>` +
+          `<div class="cred-pt-meta">⚖️ ${med.peso_kg} kg · ${med.talla_cm} cm</div>` +
+          `</div>`;
+      }
+
+      credMissingPtCount++;
+      const missingTxt = (!hasPeso && !hasTalla) ? '⚠️ Falta P/T' : (!hasPeso ? '⚠️ Falta Peso' : '⚠️ Falta Talla');
+      const partialMeta = (hasPeso ? `${med.peso_kg} kg` : '') + (hasTalla ? `${med.talla_cm} cm` : '');
+      return `<div class="vax-pill warn clickable" ${onClickAttr} title="Clic para registrar Peso y Talla de ${c.lbl} (${Utils.formatDateToShow(seg.fecha_realizada)})">` +
+        `⚠️ ${c.lbl}` +
+        `<div style="font-size:10px;font-weight:600;margin-top:2px;">${Utils.formatDateToShow(seg.fecha_realizada)}</div>` +
+        `<div class="cred-missing-badge">${missingTxt}</div>` +
+        (partialMeta ? `<div class="cred-pt-meta">${partialMeta}</div>` : '') +
+        `</div>`;
     }).join('');
+    const credSummaryBadge = credDoneCount > 0
+      ? `<span class="cred-pt-summary ${credMissingPtCount > 0 ? 'has-missing' : 'all-ok'}">${credDoneCount} realizados • ${credMissingPtCount > 0 ? `${credMissingPtCount} sin peso/talla (clic para completar)` : 'Todos con peso y talla'}</span>`
+      : '';
 
     // Dosajes de Hemoglobina (CRED + Anemia)
     const hbItems = [
@@ -2031,7 +2076,10 @@ const App = {
       </div>
 
       <div class="carnet-box" style="margin-bottom:10px;">
-        <h4>Controles CRED (RN, 1–11 meses y 1–4 años)</h4>
+        <div class="cred-box-header">
+          <h4>Controles CRED (RN, 1–11 meses y 1–4 años)</h4>
+          ${credSummaryBadge}
+        </div>
         <div class="vax-grid">${credHtml}</div>
       </div>
 

@@ -19,21 +19,20 @@ const VisitasApp = {
       this.handleLogin();
     });
 
-    if (!SupaApi.init()) {
+    if (!SupaApi.initClient()) {
       Utils.showAlert('Falta configurar Supabase', 'Revisa js/config.js antes de usar CRED Visitas.', 'warning');
       return;
     }
 
-    const session = await SupaApi.getSession();
-    if (session) {
-      try {
-        await SupaApi.loadPerfilActual();
+    try {
+      const perfil = await SupaApi.restoreSession();
+      if (perfil) {
         await this.enterApp();
-      } catch (err) {
-        console.warn('Sesión inválida:', err);
+      } else {
         this.showLogin();
       }
-    } else {
+    } catch (err) {
+      console.warn('Sesión inválida:', err);
       this.showLogin();
     }
   },

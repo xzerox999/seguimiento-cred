@@ -509,10 +509,96 @@ end;
 $$;
 
 -- ============================================================================
--- 6. PERMISOS EXPLÍCITOS DE ESQUEMA Y TABLAS (Requerido en proyectos nuevos)
+-- 6. TABLA DE ANTROPOMETRÍA (Curva de Crecimiento: Peso y Talla)
+-- ============================================================================
+create table if not exists public.antropometria (
+  id uuid primary key default gen_random_uuid(),
+  dni_paciente text not null references public.pacientes(id) on delete cascade,
+  eess_atencion_id uuid references public.establecimientos(id) on delete set null,
+  fecha date not null,
+  peso_kg numeric(6,3),
+  talla_cm numeric(6,2),
+  observacion text default '',
+  registrado_por text default '',
+  created_at timestamptz not null default now(),
+  unique (dni_paciente, fecha)
+);
+
+create index if not exists idx_antropometria_paciente on public.antropometria(dni_paciente);
+alter table public.antropometria enable row level security;
+
+drop policy if exists "antropometria_select" on public.antropometria;
+create policy "antropometria_select" on public.antropometria
+  for select to authenticated
+  using (
+    public.is_admin() or exists (
+      select 1 from public.pacientes p
+      where p.id = antropometria.dni_paciente
+        and p.eess_id = public.current_user_eess_id()
+    )
+  );
+
+drop policy if exists "antropometria_insert" on public.antropometria;
+create policy "antropometria_insert" on public.antropometria
+  for insert to authenticated
+  with check (
+    public.is_admin() or exists (
+      select 1 from public.pacientes p
+      where p.id = antropometria.dni_paciente
+        and p.eess_id = public.current_user_eess_id()
+    )
+  );
+
+drop policy if exists "antropometria_update" on public.antropometria;
+create policy "antropometria_update" on public.antropometria
+  for update to authenticated
+  using (
+    public.is_admin() or exists (
+      select 1 from public.pacientes p
+      where p.id = antropometria.dni_paciente
+        and p.eess_id = public.current_user_eess_id()
+    )
+  );
+
+drop policy if exists "antropometria_delete" on public.antropometria;
+create policy "antropometria_delete" on public.antropometria
+  for delete to authenticated
+  using (
+    public.is_admin() or exists (
+      select 1 from public.pacientes p
+      where p.id = antropometria.dni_paciente
+        and p.eess_id = public.current_user_eess_id()
+    )
+  );
+
+-- ============================================================================
+-- 7. PERMISOS EXPLÍCITOS DE ESQUEMA Y TABLAS (Requerido en proyectos nuevos)
 -- ============================================================================
 grant usage on schema public to anon, authenticated, service_role;
 grant all privileges on all tables in schema public to service_role;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant all privileges on all sequences in schema public to service_role, authenticated;
 grant execute on all functions in schema public to authenticated, service_role;
+
+-- ============================================================================
+-- 8. SUPABASE REALTIME (Actualización automática entre PCs)
+-- ============================================================================
+do $$
+begin
+  begin
+    alter publication supabase_realtime add table public.pacientes;
+  exception when duplicate_object then null;
+  end;
+  begin
+    alter publication supabase_realtime add table public.seguimiento_cred;
+  exception when duplicate_object then null;
+  end;
+  begin
+    alter publication supabase_realtime add table public.seguimiento_anemia;
+  exception when duplicate_object then null;
+  end;
+  begin
+    alter publication supabase_realtime add table public.antropometria;
+  exception when duplicate_object then null;
+  end;
+end $$;

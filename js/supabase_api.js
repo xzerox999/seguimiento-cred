@@ -390,6 +390,88 @@ const SupaApi = {
     await this.loadEstablecimientos();
   },
 
+  async updateClaveBorrado(eessId, nuevaClave) {
+    const clean = String(nuevaClave || "").trim();
+    if (!clean) throw new Error("La clave no puede estar vacía.");
+    const { error } = await this.client
+      .from("establecimientos")
+      .update({ clave_borrado: clean })
+      .eq("id", eessId);
+    if (error) throw error;
+    await this.logAuditoria("UPDATE_CLAVE_BORRADO", "establecimientos", eessId, { cambiado: true });
+    await this.loadEstablecimientos();
+    return true;
+  },
+
+  async resetUserPassword(userId, newPassword) {
+    if (!newPassword || String(newPassword).length < 6) {
+      throw new Error("La nueva contraseña debe tener al menos 6 caracteres.");
+    }
+    const { data, error } = await this.client.functions.invoke("admin-create-eess", {
+      body: { action: "reset_password", user_id: userId, password: String(newPassword) }
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    await this.logAuditoria("RESET_PASSWORD", "perfiles", userId, { ok: true });
+    return data;
+  },
+
+  // ==================== ANTROPOMETRÍA (CURVA DE CRECIMIENTO) ====================
+  async fetchAntropometriaByPaciente(dni) {
+    const { data, error } = await this.client
+      .from("antropometria")
+      .select("*")
+      .eq("dni_paciente", dni)
+      .order("fecha", { ascending: true });
+    if (error) {
+      if (error.code === "42P01" || String(error.message || "").includes("does not exist")) {
+        return { missingTable: true, rows: [] };
+      }
+      throw error;
+    }
+    return { missingTable: false, rows: data || [] };
+  },
+
+  async upsertAntropometria(item) {
+    const payload = {
+      dni_paciente: String(item.dni_paciente),
+      eess_atencion_id: item.eess_atencion_id || this.perfil?.eess_id || null,
+      fecha: item.fecha,
+      peso_kg: item.peso_kg !== "" && item.peso_kg != null ? Number(item.peso_kg) : null,
+      talla_cm: item.talla_cm !== "" && item.talla_cm != null ? Number(item.talla_cm) : null,
+      observacion: String(item.observacion || "").trim(),
+      registrado_por: this.perfil?.usuario || ""
+    };
+    const { data, error } = await this.client
+      .from("antropometria")
+      .upsert(payload, { onConflict: "dni_paciente,fecha" })
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  },
+
+  // ==================== SUPABASE REALTIME (Actualización entre PCs) ====================
+  realtimeChannel: null,
+
+  subscribeRealtime(onEvent) {
+    this.unsubscribeRealtime();
+    if (!this.client) return;
+    this.realtimeChannel = this.client
+      .channel("cred-live-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "pacientes" }, payload => onEvent("pacientes", payload))
+      .on("postgres_changes", { event: "*", schema: "public", table: "seguimiento_cred" }, payload => onEvent("seguimiento_cred", payload))
+      .on("postgres_changes", { event: "*", schema: "public", table: "seguimiento_anemia" }, payload => onEvent("seguimiento_anemia", payload))
+      .subscribe();
+  },
+
+  unsubscribeRealtime() {
+    if (this.realtimeChannel && this.client) {
+      this.client.removeChannel(this.realtimeChannel);
+      this.realtimeChannel = null;
+    }
+  },
+
   async createEessConUsuario(formData) {
     // Intenta usar la Edge Function 'admin-create-eess' (crea EESS + Usuario Auth en 1 paso)
     try {

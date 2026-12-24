@@ -25,6 +25,7 @@ const App = {
   // ==================== INICIALIZACIÓN ====================
   async init() {
     window.App = this;
+    this.initTheme();
     this.mountSvgs();
     this.bindStaticEvents();
 
@@ -84,7 +85,79 @@ const App = {
 
     this.populateEessSelectors();
     await this.reloadData();
+    SupaApi.subscribeRealtime((table, payload) => this.handleRealtimeEvent(table, payload));
     this.handleRoute();
+  },
+
+  initTheme() {
+    const saved = localStorage.getItem('cred_theme');
+    const isDark = saved === 'dark';
+    document.body.classList.toggle('dark-mode', isDark);
+    const btn = document.getElementById('btn-toggle-theme');
+    if (btn) btn.querySelector('span').innerText = isDark ? '☀️' : '🌙';
+  },
+
+  toggleTheme() {
+    const isDark = document.body.classList.toggle('dark-mode');
+    localStorage.setItem('cred_theme', isDark ? 'dark' : 'light');
+    const btn = document.getElementById('btn-toggle-theme');
+    if (btn) btn.querySelector('span').innerText = isDark ? '☀️' : '🌙';
+  },
+
+  handleRealtimeEvent(table, payload) {
+    const row = payload.new && Object.keys(payload.new).length ? payload.new : payload.old;
+    if (!row) return;
+    const isMine = row.registrado_por && row.registrado_por === SupaApi.perfil?.usuario;
+
+    if (table === 'pacientes') {
+      if (payload.eventType === 'DELETE') {
+        this.pacientes = this.pacientes.filter(p => String(p.id) !== String(row.id));
+      } else {
+        const idx = this.pacientes.findIndex(p => String(p.id) === String(row.id));
+        if (idx !== -1) this.pacientes[idx] = { ...this.pacientes[idx], ...row };
+        else this.pacientes.push(row);
+      }
+      this.populateCommunities();
+      this.updateDashboard();
+      this.updateNavAlertCount();
+    } else if (table === 'seguimiento_cred') {
+      const sameKey = s => String(s.dni_paciente) === String(row.dni_paciente) && s.mes_control === row.mes_control && s.actividad === row.actividad;
+      if (payload.eventType === 'DELETE') {
+        this.segCred = this.segCred.filter(s => !sameKey(s));
+      } else {
+        const idx = this.segCred.findIndex(sameKey);
+        if (idx !== -1) this.segCred[idx] = { ...this.segCred[idx], ...row };
+        else this.segCred.push(row);
+      }
+      this.updateDashboard();
+      this.updateNavAlertCount();
+      if (this.currentRoute === 'seguimiento-cred' && this.selectedPaciente && String(this.selectedPaciente.id) === String(row.dni_paciente) && !isMine) {
+        SupaApi.fetchSeguimientoCredByPaciente(this.selectedPaciente.id).then(fresh => {
+          this.selectedPacienteCred = fresh;
+          this.renderCredTabs();
+          this.renderTimelineCred(this.activeTimelineTab);
+          Utils.showToast('Ficha actualizada en vivo por otra PC', 'info');
+        });
+      }
+    } else if (table === 'seguimiento_anemia') {
+      const sameKey = s => String(s.dni_paciente) === String(row.dni_paciente) && s.fase === row.fase && s.ciclo === row.ciclo && s.actividad === row.actividad;
+      if (payload.eventType === 'DELETE') {
+        this.segAnemia = this.segAnemia.filter(s => !sameKey(s));
+      } else {
+        const idx = this.segAnemia.findIndex(sameKey);
+        if (idx !== -1) this.segAnemia[idx] = { ...this.segAnemia[idx], ...row };
+        else this.segAnemia.push(row);
+      }
+      this.updateDashboard();
+      if (this.currentRoute === 'seguimiento-anemia' && this.selectedPaciente && String(this.selectedPaciente.id) === String(row.dni_paciente) && !isMine) {
+        SupaApi.fetchSeguimientoAnemiaByPaciente(this.selectedPaciente.id).then(fresh => {
+          this.selectedPacienteAnemia = fresh;
+          this.renderHbChart();
+          this.renderTimelineAnemia();
+          Utils.showToast('Anemia actualizada en vivo por otra PC', 'info');
+        });
+      }
+    }
   },
 
   populateEessSelectors() {
@@ -199,11 +272,38 @@ const App = {
 
     // Logout
     document.getElementById('logout-btn')?.addEventListener('click', async () => {
+      SupaApi.unsubscribeRealtime();
       await SupaApi.signOut();
       this.pacientes = [];
       this.segCred = [];
       this.segAnemia = [];
       this.showLogin();
+    });
+
+    // Tema claro / oscuro
+    document.getElementById('btn-toggle-theme')?.addEventListener('click', () => this.toggleTheme());
+
+    // Curva de crecimiento (antropometría)
+    document.getElementById('btn-open-antropo')?.addEventListener('click', () => this.openAntropoModal());
+    document.getElementById('save-antropo-btn')?.addEventListener('click', () => this.saveAntropoModal());
+
+    // Imprimir Tarjeta Madre
+    document.getElementById('mother-card-print-btn')?.addEventListener('click', () => {
+      document.body.classList.add('printing-mother-card');
+      window.print();
+      setTimeout(() => document.body.classList.remove('printing-mother-card'), 500);
+    });
+
+    // Botones del Carnet MINSA / OMS
+    document.getElementById('btn-carnet-add-med')?.addEventListener('click', () => this.openAntropoModal());
+    document.getElementById('btn-carnet-back')?.addEventListener('click', () => {
+      if (this.selectedPaciente) window.location.hash = `#seguimiento-cred?dni=${encodeURIComponent(this.selectedPaciente.id)}`;
+      else window.location.hash = '#dashboard';
+    });
+    document.getElementById('btn-carnet-print')?.addEventListener('click', () => {
+      document.body.classList.add('printing-carnet');
+      window.print();
+      setTimeout(() => document.body.classList.remove('printing-carnet'), 600);
     });
 
     // Sidebar móvil
@@ -377,6 +477,7 @@ const App = {
       'registro-paciente': 'Registrar Niño',
       'seguimiento-cred': 'Seguimiento CRED',
       'seguimiento-anemia': 'Anemia y Suplementación',
+      'carnet-minsa': 'Carnet de Atención Integral (OMS / MINSA)',
       reportes: 'Reportes Excel MINSA',
       admin: 'Panel Administrador',
       auditoria: 'Auditoría del Sistema'
@@ -397,6 +498,9 @@ const App = {
     } else if (route === 'seguimiento-anemia') {
       const dni = params.get('dni');
       await this.openSeguimientoAnemiaView(dni);
+    } else if (route === 'carnet-minsa') {
+      const dni = params.get('dni');
+      await this.openCarnetMinsaView(dni);
     } else if (route === 'reportes') {
       this.renderReportes();
     } else if (route === 'admin') {
@@ -667,6 +771,29 @@ const App = {
     const summary = document.getElementById('agenda-summary');
     const emptySvg = document.getElementById('agenda-empty-svg');
 
+    // Chips de Visitas Domiciliarias agrupadas por Comunidad / Sector
+    const chipsWrap = document.getElementById('agenda-com-chips');
+    if (chipsWrap) {
+      const allVisitas = this.computeAlerts(range, 'visitas', 'all', '');
+      const byCom = {};
+      allVisitas.forEach(a => {
+        const c = (a.paciente.comunidad || 'SIN COMUNIDAD').trim().toUpperCase();
+        byCom[c] = (byCom[c] || 0) + 1;
+      });
+      const sorted = Object.entries(byCom).sort((a, b) => b[1] - a[1]);
+      if (sorted.length > 0) {
+        chipsWrap.style.display = 'block';
+        chipsWrap.innerHTML = `<div class="com-chips-title">🏠 Visitas domiciliarias por Comunidad / Sector (clic para filtrar):</div><div class="com-chips-bar">` +
+          sorted.map(([cName, cnt]) => {
+            const active = (com === cName && tipo === 'visitas') ? 'active' : '';
+            const safeC = cName.replace(/'/g, "\\'");
+            return `<button type="button" class="com-chip ${active}" onclick="App.filterAgendaByComunidad('${safeC}')">${cName}<span class="com-chip-count">${cnt}</span></button>`;
+          }).join('') + `</div>`;
+      } else {
+        chipsWrap.style.display = 'none';
+      }
+    }
+
     summary.innerHTML = `Mostrando <strong>${this.currentAlerts.length}</strong> alertas en este filtro.`;
     if (this.currentAlerts.length === 0) {
       tbody.innerHTML = '';
@@ -699,6 +826,18 @@ const App = {
           <td><button class="btn btn-primary btn-sm" onclick="App.activeTimelineTab='${a.tab}'; window.location.hash='#seguimiento-cred?dni=${encodeURIComponent(p.id)}'">📈 Ir</button></td>
         </tr>`;
     }).join('');
+  },
+
+  filterAgendaByComunidad(comunidad) {
+    const tipoSel = document.getElementById('agenda-filter-tipo');
+    const comSel = document.getElementById('agenda-filter-comunidad');
+    if (tipoSel) tipoSel.value = 'visitas';
+    if (comSel) {
+      const exists = [...comSel.options].some(o => o.value === comunidad);
+      if (exists) comSel.value = comunidad;
+      else comSel.value = 'all';
+    }
+    this.renderAgenda();
   },
 
   // ==================== REGISTRO PACIENTE & DUPLICADOS ====================
@@ -804,6 +943,8 @@ const App = {
         </div>
         <div class="header-btn-group">
           ${SupaApi.isAdmin() ? `<button class="btn btn-soft btn-sm" onclick="App.openTransferModal('${p.id}')">🔄 Transferir E.E.S.S.</button>` : ''}
+          <button class="btn btn-soft btn-sm" onclick="window.location.hash='#carnet-minsa?dni=${encodeURIComponent(p.id)}'">📘 Carnet MINSA</button>
+          <button class="btn btn-soft btn-sm" onclick="App.openMotherCard('${p.id}')">🪪 Tarjeta Madre</button>
           <button class="btn btn-danger-soft btn-sm" onclick="window.location.hash='#seguimiento-anemia?dni=${encodeURIComponent(p.id)}'">🩸 Anemia</button>
           <button class="btn btn-outline btn-sm" onclick="window.print()">🖨️ Imprimir</button>
           <button class="btn btn-outline btn-sm" onclick="App.openEditPacienteModal('${p.id}')">✏️ Editar</button>
@@ -812,6 +953,141 @@ const App = {
 
     this.renderCredTabs();
     this.renderTimelineCred(this.activeTimelineTab);
+    this.loadGrowthCharts(p.id);
+  },
+
+  // ==================== CURVA DE CRECIMIENTO (PESO Y TALLA) ====================
+  async loadGrowthCharts(dni) {
+    const hint = document.getElementById('growth-empty-hint');
+    const wrap = document.getElementById('growth-charts-wrap');
+    if (!hint || !wrap) return;
+    try {
+      const { missingTable, rows } = await SupaApi.fetchAntropometriaByPaciente(dni);
+      if (missingTable) {
+        hint.style.display = 'block';
+        wrap.style.display = 'none';
+        hint.innerHTML = '⚠️ Ejecuta la sección <strong>6. TABLA DE ANTROPOMETRÍA</strong> de <code>supabase_schema.sql</code> en el SQL Editor de Supabase para activar la curva de crecimiento.';
+        return;
+      }
+      if (!rows || rows.length === 0) {
+        hint.style.display = 'block';
+        wrap.style.display = 'none';
+        hint.innerHTML = 'Aún no hay mediciones registradas para este niño. Pulsa <strong>➕ Registrar Peso / Talla</strong> para ver su evolución.';
+        return;
+      }
+      hint.style.display = 'none';
+      wrap.style.display = 'grid';
+
+      const labels = rows.map(r => Utils.formatDateToShow(r.fecha));
+      this.renderChart('chart-peso-paciente', 'line', {
+        labels,
+        datasets: [{ label: 'Peso (kg)', data: rows.map(r => r.peso_kg), borderColor: '#0f766e', backgroundColor: 'rgba(15,118,110,0.14)', fill: true, tension: 0.35, pointRadius: 5, spanGaps: true }]
+      }, { scales: { y: { beginAtZero: false } } });
+
+      this.renderChart('chart-talla-paciente', 'line', {
+        labels,
+        datasets: [{ label: 'Talla (cm)', data: rows.map(r => r.talla_cm), borderColor: '#0284c7', backgroundColor: 'rgba(2,132,199,0.14)', fill: true, tension: 0.35, pointRadius: 5, spanGaps: true }]
+      }, { scales: { y: { beginAtZero: false } } });
+    } catch (err) {
+      console.warn('Error cargando antropometría:', err);
+    }
+  },
+
+  openAntropoModal() {
+    document.getElementById('antropo-fecha').value = Utils.formatDateToInput(new Date().toISOString());
+    document.getElementById('antropo-peso').value = '';
+    document.getElementById('antropo-talla').value = '';
+    document.getElementById('antropo-obs').value = '';
+    document.getElementById('antropo-dialog').classList.add('active');
+  },
+
+  async saveAntropoModal() {
+    const fecha = document.getElementById('antropo-fecha').value;
+    const peso = document.getElementById('antropo-peso').value;
+    const talla = document.getElementById('antropo-talla').value;
+    const obs = document.getElementById('antropo-obs').value;
+    if (!fecha || (!peso && !talla)) {
+      Utils.showAlert('Datos requeridos', 'Ingresa la fecha y al menos Peso o Talla.', 'warning');
+      return;
+    }
+    try {
+      await SupaApi.upsertAntropometria({
+        dni_paciente: this.selectedPaciente.id,
+        fecha,
+        peso_kg: peso,
+        talla_cm: talla,
+        observacion: obs
+      });
+      document.getElementById('antropo-dialog').classList.remove('active');
+      await this.loadGrowthCharts(this.selectedPaciente.id);
+      if (this.currentRoute === 'carnet-minsa') {
+        await this.openCarnetMinsaView(this.selectedPaciente.id);
+      }
+      Utils.showToast('Medición guardada en la curva', 'success');
+    } catch (err) {
+      Utils.showAlert('Error al guardar', err.message, 'error');
+    }
+  },
+
+  // ==================== TARJETA RESUMEN PARA LA MADRE ====================
+  openMotherCard(dni) {
+    const p = this.pacientes.find(x => String(x.id) === String(dni)) || this.selectedPaciente;
+    if (!p) return;
+    const age = Utils.calculateExactAge(p.fecha_nacimiento);
+    const eessName = SupaApi.getEessNameById(p.eess_id);
+    const vaxList = ['BCG', 'HVB', 'PENTA 1', 'PENTA 2', 'PENTA 3', 'ROTA 1', 'ROTA 2', 'NEUMO 1', 'NEUMO 2', 'NEUMO 3', 'SPR 1', 'SPR 2', 'VARICELA'];
+
+    const vaxHtml = vaxList.map(v => {
+      const norm = Utils.normalizeActName(v);
+      const done = this.selectedPacienteCred.some(s => Utils.normalizeActName(s.actividad).startsWith(norm) && s.fecha_realizada);
+      return `<div class="vax-pill ${done ? 'done' : 'pend'}">${done ? '✅' : '⏳'} ${v}</div>`;
+    }).join('');
+
+    const nextAlerts = this.computeAlerts('proximos_15', 'all', 'all', '').filter(a => String(a.paciente.id) === String(p.id));
+    const nextAlert = nextAlerts[0] || this.computeAlerts('solo_vencidos', 'all', 'all', '').find(a => String(a.paciente.id) === String(p.id));
+    const nextTxt = nextAlert
+      ? `<strong>${nextAlert.act.name}</strong> — Programado para el <strong>${Utils.formatDateToShow(nextAlert.fechaSug)}</strong>`
+      : '🎉 ¡Sin controles urgentes pendientes en los próximos 15 días!';
+
+    document.getElementById('mother-card-printable').innerHTML = `
+      <div class="mother-card">
+        <div class="mother-card-head">
+          <div>
+            <h3>👶 ${p.nombres}</h3>
+            <p>${eessName}  •  ${p.tipo_seguimiento === 'bpn' ? 'BPN / Prematuro' : 'Niño a Término'}</p>
+          </div>
+          <div style="text-align:right; font-size:12px;">
+            <div><strong>HC:</strong> ${p.hc || '-'}</div>
+            <div><strong>Edad:</strong> ${age.text}</div>
+          </div>
+        </div>
+        <div class="mother-card-body">
+          <div class="mother-next-box">📅 <strong>Próximo control:</strong> ${nextTxt}</div>
+          <div style="font-size:13px; font-weight:700; color:var(--slate-700); margin-bottom:8px;">💉 Estado de Vacunas Clave</div>
+          <div class="vax-grid">${vaxHtml}</div>
+          <p style="font-size:11.5px; color:var(--slate-500); margin-top:14px; text-align:center;">
+            Mamá: ${p.nombres_madre || '-'}  •  Recuerda asistir puntualmente a tu establecimiento de salud.
+          </p>
+        </div>
+      </div>`;
+
+    const waBtn = document.getElementById('mother-card-wa-btn');
+    const phone = String(p.celular_madre || '').replace(/\D/g, '');
+    if (phone.length >= 9) {
+      const doneVax = vaxList.filter(v => this.selectedPacienteCred.some(s => Utils.normalizeActName(s.actividad).startsWith(Utils.normalizeActName(v)) && s.fecha_realizada));
+      const waMsg = encodeURIComponent(
+        `Hola ${p.nombres_madre || ''}, resumen CRED de *${p.nombres}* (${eessName}):\n` +
+        `• Edad: ${age.text}\n` +
+        `• Vacunas aplicadas (${doneVax.length}/${vaxList.length}): ${doneVax.join(', ') || 'Ninguna aún'}\n` +
+        `• Próximo control: ${nextAlert ? `${nextAlert.act.name} (${Utils.formatDateToShow(nextAlert.fechaSug)})` : 'Al día'}`
+      );
+      waBtn.href = `https://wa.me/51${phone.slice(-9)}?text=${waMsg}`;
+      waBtn.style.display = 'inline-flex';
+    } else {
+      waBtn.style.display = 'none';
+    }
+
+    document.getElementById('mother-card-dialog').classList.add('active');
   },
 
   renderCredTabs() {
@@ -1435,6 +1711,210 @@ const App = {
     }
   },
 
+  // ==================== CARNET DE ATENCIÓN INTEGRAL (MINSA / OMS) ====================
+  async openCarnetMinsaView(dni) {
+    if (dni) {
+      this.selectedPaciente = this.pacientes.find(x => String(x.id) === String(dni)) || null;
+    }
+    if (!this.selectedPaciente) { window.location.hash = '#dashboard'; return; }
+
+    const p = this.selectedPaciente;
+    const isGirl = String(p.sexo || 'M').toUpperCase() === 'F';
+    const root = document.getElementById('carnet-sheet-root');
+    root.classList.toggle('is-girl', isGirl);
+
+    const [credRows, anemiaRows, antRes] = await Promise.all([
+      SupaApi.fetchSeguimientoCredByPaciente(p.id),
+      SupaApi.fetchSeguimientoAnemiaByPaciente(p.id),
+      SupaApi.fetchAntropometriaByPaciente(p.id)
+    ]);
+    this.selectedPacienteCred = credRows;
+    this.selectedPacienteAnemia = anemiaRows;
+    const meds = antRes.rows || [];
+    const age = Utils.calculateExactAge(p.fecha_nacimiento);
+    const eessName = SupaApi.getEessNameById(p.eess_id);
+
+    // Evaluar cada medición con las tablas oficiales OMS
+    const evals = meds.map(m => {
+      const ageM = WhoStandards.ageMonthsBetween(p.fecha_nacimiento, m.fecha);
+      const zPE = (ageM != null && m.peso_kg) ? WhoStandards.calcZ('wfa', p.sexo, ageM, Number(m.peso_kg)) : null;
+      const zTE = (ageM != null && m.talla_cm) ? WhoStandards.calcZ('lhfa', p.sexo, ageM, Number(m.talla_cm)) : null;
+      const ptInd = (ageM != null && ageM >= 24) ? 'wfh' : 'wfl';
+      const zPT = (m.peso_kg && m.talla_cm) ? WhoStandards.calcZ(ptInd, p.sexo, Number(m.talla_cm), Number(m.peso_kg)) : null;
+      return {
+        ...m,
+        ageM,
+        zPE, zTE, zPT,
+        dxPE: WhoStandards.classifyPE(zPE),
+        dxTE: WhoStandards.classifyTE(zTE),
+        dxPT: WhoStandards.classifyPT(zPT)
+      };
+    });
+    const last = evals.length ? evals[evals.length - 1] : null;
+
+    // Buscar anemia más reciente
+    const dxAnemiaCred = credRows.filter(s => String(s.actividad || '').includes('DX ANEMIA') && s.valor);
+    const dxAnemiaMod = anemiaRows.filter(s => s.actividad === 'DX ANEMIA DEFINITIVO' && s.valor);
+    const lastDxAnemia = (dxAnemiaMod[dxAnemiaMod.length - 1] || dxAnemiaCred[dxAnemiaCred.length - 1])?.valor || 'Sin registro';
+
+    // Esquema de vacunas con fecha real
+    const vacunas = ['BCG', 'HVB', 'PENTA 1', 'PENTA 2', 'PENTA 3', 'IPV 1', 'IPV 2', 'IPV 3', 'ROTA 1', 'ROTA 2', 'NEUMO 1', 'NEUMO 2', 'NEUMO 3', 'SPR 1', 'SPR 2', 'VARICELA', 'AMA', 'DPT 1'];
+    const vaxHtml = vacunas.map(v => {
+      const seg = credRows.find(s => Utils.normalizeActName(s.actividad).startsWith(Utils.normalizeActName(v)) && s.fecha_realizada);
+      return `<div class="vax-pill ${seg ? 'done' : 'pend'}">${seg ? '✅' : '⏳'} ${v}<div style="font-size:10px;font-weight:600;margin-top:2px;">${seg ? Utils.formatDateToShow(seg.fecha_realizada) : 'Pendiente'}</div></div>`;
+    }).join('');
+
+    // Tamizajes neonatales
+    const findCredVal = (kw) => {
+      const s = credRows.find(x => Utils.normalizeActName(x.actividad).includes(Utils.normalizeActName(kw)) && (x.fecha_realizada || x.valor));
+      return s ? (s.valor || Utils.formatDateToShow(s.fecha_realizada)) : '-';
+    };
+
+    document.getElementById('carnet-face-1').innerHTML = `
+      <div class="carnet-banner">
+        <div>
+          <h2>${isGirl ? '👧' : '👦'} CARNET DE ATENCIÓN INTEGRAL DE LA ${isGirl ? 'NIÑA' : 'NIÑO'}</h2>
+          <p>${eessName}  •  Formato Referencial MINSA / OMS</p>
+        </div>
+        <div style="text-align:right;font-size:12px;">
+          <div><strong>HC:</strong> ${p.hc || '-'}  |  <strong>DNI/CNV:</strong> ${p.id}</div>
+          <div><strong>Edad Actual:</strong> ${age.text}</div>
+        </div>
+      </div>
+
+      <div class="carnet-info-grid">
+        <div class="carnet-box">
+          <h4>Datos del Niño y de la Madre</h4>
+          <div class="carnet-data-pair">
+            <div><strong>Nombre:</strong> ${p.nombres}</div>
+            <div><strong>Sexo:</strong> ${isGirl ? 'Femenino (Niña)' : 'Masculino (Niño)'}</div>
+            <div><strong>F. Nacimiento:</strong> ${Utils.formatDateToShow(p.fecha_nacimiento)}</div>
+            <div><strong>Clasificación:</strong> ${p.tipo_seguimiento === 'bpn' ? 'BPN / Prematuro' : 'A Término'}</div>
+            <div><strong>Peso al nacer:</strong> ${p.peso_nacer ? p.peso_nacer + ' kg' : '-'}</div>
+            <div><strong>Sem. Gest.:</strong> ${p.sem_gest || '-'}</div>
+            <div><strong>Comunidad:</strong> ${p.comunidad || '-'}</div>
+            <div><strong>Cel. Madre:</strong> ${p.celular_madre || '-'}</div>
+            <div style="grid-column:span 2;"><strong>Madre:</strong> ${p.nombres_madre || '-'} ${p.dni_madre ? `(DNI: ${p.dni_madre})` : ''}</div>
+          </div>
+        </div>
+
+        <div class="carnet-box">
+          <h4>Estado Nutricional Actual (OMS)</h4>
+          <div class="carnet-data-pair">
+            <div><strong>Último Peso:</strong> ${last?.peso_kg ? last.peso_kg + ' kg' : '-'}</div>
+            <div><strong>Última Talla:</strong> ${last?.talla_cm ? last.talla_cm + ' cm' : '-'}</div>
+            <div><strong>Dx P/E:</strong> <span class="badge ${last ? last.dxPE.cls : 'badge-muted'}">${last ? last.dxPE.label : '-'}</span></div>
+            <div><strong>Dx T/E:</strong> <span class="badge ${last ? last.dxTE.cls : 'badge-muted'}">${last ? last.dxTE.label : '-'}</span></div>
+            <div><strong>Dx P/T:</strong> <span class="badge ${last ? last.dxPT.cls : 'badge-muted'}">${last ? last.dxPT.label : '-'}</span></div>
+            <div><strong>Dx Anemia:</strong> <span class="badge ${String(lastDxAnemia).toUpperCase().includes('SI') ? 'badge-danger' : 'badge-success'}">${lastDxAnemia}</span></div>
+          </div>
+          <div style="margin-top:8px;font-size:11.5px;color:var(--slate-500);">
+            <strong>Tamizajes RN:</strong> Neonatal: ${findCredVal('TAMIZAJE NEONATAL')} • Hipoacusia: ${findCredVal('HIPOACUSIA')} • Catarata: ${findCredVal('CATARATA')} • Cardíaco: ${findCredVal('CARDIACO')}
+          </div>
+        </div>
+      </div>
+
+      <div class="carnet-box">
+        <h4>Esquema de Vacunación (con fecha de aplicación)</h4>
+        <div class="vax-grid">${vaxHtml}</div>
+      </div>
+    `;
+
+    const sexBadge = document.getElementById('carnet-curves-sex-badge');
+    sexBadge.innerText = isGirl ? '👧 Patrón OMS — Niña' : '👦 Patrón OMS — Niño';
+    sexBadge.className = `badge ${isGirl ? 'badge-danger' : 'badge-info'}`;
+
+    // Puntos reales del niño para las 3 curvas OMS
+    const pePoints = evals.filter(e => e.ageM != null && e.ageM <= 60 && e.peso_kg).map(e => ({ x: e.ageM, y: Number(e.peso_kg) }));
+    const tePoints = evals.filter(e => e.ageM != null && e.ageM <= 60 && e.talla_cm).map(e => ({ x: e.ageM, y: Number(e.talla_cm) }));
+    const useWfh = age.years >= 2;
+    const ptPoints = evals.filter(e => e.peso_kg && e.talla_cm).map(e => ({ x: Number(e.talla_cm), y: Number(e.peso_kg) }));
+
+    // Incluir peso al nacer en P/E si existe
+    if (p.peso_nacer && !pePoints.some(pt => pt.x === 0)) {
+      pePoints.unshift({ x: 0, y: Number(p.peso_nacer) });
+    }
+
+    this.renderWhoCurveChart('carnet-chart-pe', 'wfa', p.sexo, pePoints, 'Edad (meses)', 'Peso (kg)');
+    this.renderWhoCurveChart('carnet-chart-te', 'lhfa', p.sexo, tePoints, 'Edad (meses)', 'Talla (cm)');
+    this.renderWhoCurveChart('carnet-chart-pt', useWfh ? 'wfh' : 'wfl', p.sexo, ptPoints, 'Longitud/Talla (cm)', 'Peso (kg)');
+
+    const medTbody = document.getElementById('carnet-med-tbody');
+    if (antRes.missingTable) {
+      medTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:12px;">Ejecuta la sección 6 de <code>supabase_schema.sql</code> para activar la tabla de antropometría.</td></tr>';
+    } else if (evals.length === 0) {
+      medTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:12px;color:var(--slate-500);">Sin mediciones aún. Pulsa <strong>➕ Registrar Peso / Talla</strong> para trazar los puntos sobre las curvas OMS.</td></tr>';
+    } else {
+      medTbody.innerHTML = evals.map(e => `
+        <tr>
+          <td>${Utils.formatDateToShow(e.fecha)}</td>
+          <td>${e.ageM != null ? e.ageM + ' m' : '-'}</td>
+          <td><strong>${e.peso_kg ?? '-'}</strong></td>
+          <td><strong>${e.talla_cm ?? '-'}</strong></td>
+          <td><span class="badge ${e.dxPE.cls}">${e.dxPE.label}${e.zPE != null ? ` (${e.zPE})` : ''}</span></td>
+          <td><span class="badge ${e.dxTE.cls}">${e.dxTE.label}${e.zTE != null ? ` (${e.zTE})` : ''}</span></td>
+          <td><span class="badge ${e.dxPT.cls}">${e.dxPT.label}${e.zPT != null ? ` (${e.zPT})` : ''}</span></td>
+        </tr>`).join('');
+    }
+  },
+
+  renderWhoCurveChart(canvasId, indicator, sex, childPoints, xLabel, yLabel) {
+    const zDefs = [
+      { z: 3,  label: '+3', color: '#dc2626', width: 1.2, dash: [4, 3] },
+      { z: 2,  label: '+2', color: '#d97706', width: 1.3, dash: [] },
+      { z: 1,  label: '+1', color: '#84cc16', width: 0.9, dash: [3, 3] },
+      { z: 0,  label: '0 (Mediana)', color: '#059669', width: 2.0, dash: [] },
+      { z: -1, label: '-1', color: '#84cc16', width: 0.9, dash: [3, 3] },
+      { z: -2, label: '-2', color: '#d97706', width: 1.3, dash: [] },
+      { z: -3, label: '-3', color: '#dc2626', width: 1.2, dash: [4, 3] }
+    ];
+
+    const datasets = zDefs.map(d => ({
+      label: d.label,
+      data: WhoStandards.getCurvePoints(indicator, sex, d.z),
+      borderColor: d.color,
+      borderWidth: d.width,
+      borderDash: d.dash,
+      pointRadius: 0,
+      fill: false,
+      tension: 0.35
+    }));
+
+    datasets.push({
+      label: 'Niño/a',
+      data: childPoints,
+      borderColor: '#0f172a',
+      backgroundColor: '#0f172a',
+      borderWidth: 2.4,
+      pointRadius: 4.5,
+      pointHoverRadius: 6,
+      showLine: true,
+      tension: 0.15
+    });
+
+    this.renderChart(canvasId, 'scatter', { datasets }, {
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => `${ctx.dataset.label}: (${ctx.parsed.x}, ${ctx.parsed.y})`
+          }
+        }
+      },
+      scales: {
+        x: {
+          type: 'linear',
+          title: { display: true, text: xLabel, font: { size: 11, weight: 'bold' } },
+          ticks: { font: { size: 10 } }
+        },
+        y: {
+          title: { display: true, text: yLabel, font: { size: 11, weight: 'bold' } },
+          ticks: { font: { size: 10 } }
+        }
+      }
+    });
+  },
+
   // ==================== REPORTES ====================
   renderReportes() {
     document.getElementById('reportes-stats-container').innerHTML = `
@@ -1472,7 +1952,10 @@ const App = {
           <td>${r.total_anemia_si}</td>
           <td><span class="badge ${r.activo ? 'badge-success' : 'badge-muted'}">${r.activo ? 'Activo' : 'Inactivo'}</span></td>
           <td>
-            <button class="btn btn-outline btn-sm" onclick="App.toggleEess('${r.eess_id}', ${!r.activo})">${r.activo ? 'Desactivar' : 'Activar'}</button>
+            <div class="row-actions">
+              <button class="btn btn-soft btn-sm" onclick="App.promptChangeClaveBorrado('${r.eess_id}', '${String(r.nombre).replace(/'/g, "\\'")}')">🔑 Clave Borrado</button>
+              <button class="btn btn-outline btn-sm" onclick="App.toggleEess('${r.eess_id}', ${!r.activo})">${r.activo ? 'Desactivar' : 'Activar'}</button>
+            </div>
           </td>
         </tr>`).join('');
 
@@ -1483,6 +1966,9 @@ const App = {
           <td><span class="badge ${u.rol === 'admin' ? 'badge-warning' : 'badge-info'}">${u.rol}</span></td>
           <td>${u.eess_id ? SupaApi.getEessNameById(u.eess_id) : 'Todos (Microred)'}</td>
           <td><span class="badge ${u.activo ? 'badge-success' : 'badge-muted'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
+          <td>
+            <button class="btn btn-soft btn-sm" onclick="App.promptResetUserPassword('${u.id}', '${String(u.usuario).replace(/'/g, "\\'")}')">🔑 Restablecer Clave</button>
+          </td>
         </tr>`).join('');
     } catch (err) {
       Utils.showAlert('Error en Panel Admin', err.message, 'error');
@@ -1497,6 +1983,51 @@ const App = {
       Utils.showToast('Estado del establecimiento actualizado', 'success');
     } catch (err) {
       Utils.showAlert('Error', err.message, 'error');
+    }
+  },
+
+  async promptChangeClaveBorrado(eessId, nombre) {
+    if (!SupaApi.isAdmin()) return;
+    const { value: nuevaClave, isConfirmed } = await Swal.fire({
+      title: '🔑 Clave para Borrar Atenciones',
+      html: `Define la nueva clave de supervisor para <strong>${nombre}</strong>:`,
+      input: 'text',
+      inputValue: SupaApi.allEess.find(e => e.id === eessId)?.clave_borrado || 's123',
+      inputPlaceholder: 'Ej: s123',
+      showCancelButton: true,
+      confirmButtonText: 'Guardar Clave',
+      confirmButtonColor: '#0f766e'
+    });
+    if (!isConfirmed || !nuevaClave || !nuevaClave.trim()) return;
+    try {
+      await SupaApi.updateClaveBorrado(eessId, nuevaClave.trim());
+      Utils.showToast(`Clave de borrado actualizada para ${nombre}`, 'success');
+    } catch (err) {
+      Utils.showAlert('Error', err.message, 'error');
+    }
+  },
+
+  async promptResetUserPassword(userId, usuario) {
+    if (!SupaApi.isAdmin()) return;
+    const { value: nuevaPwd, isConfirmed } = await Swal.fire({
+      title: '🔑 Restablecer Contraseña',
+      html: `Ingresa la nueva contraseña de acceso para el usuario <strong>${usuario}</strong> (mín. 6 caracteres):`,
+      input: 'password',
+      inputPlaceholder: 'Nueva contraseña',
+      showCancelButton: true,
+      confirmButtonText: 'Actualizar Contraseña',
+      confirmButtonColor: '#0f766e'
+    });
+    if (!isConfirmed) return;
+    if (!nuevaPwd || nuevaPwd.length < 6) {
+      Utils.showAlert('Contraseña muy corta', 'Debe tener al menos 6 caracteres.', 'warning');
+      return;
+    }
+    try {
+      await SupaApi.resetUserPassword(userId, nuevaPwd);
+      Utils.showToast(`Contraseña actualizada para ${usuario}`, 'success');
+    } catch (err) {
+      Utils.showAlert('Error al restablecer', err.message, 'error');
     }
   },
 

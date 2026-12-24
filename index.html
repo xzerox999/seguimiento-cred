@@ -177,6 +177,9 @@
               <option value="all">🏥 Todos los E.E.S.S.</option>
             </select>
           </div>
+          <button class="btn btn-soft btn-sm" id="btn-toggle-theme" title="Cambiar modo claro / oscuro">
+            <span>🌙</span>
+          </button>
           <button class="btn btn-soft btn-sm" id="btn-open-tutorial" title="Ver guía del módulo actual">
             <span>❓</span><span class="hide-xs">Tutorial</span>
           </button>
@@ -360,6 +363,7 @@
               </select>
             </div>
 
+            <div id="agenda-com-chips" class="com-chips-wrap" style="display:none;"></div>
             <div id="agenda-summary" class="agenda-summary"></div>
             <div id="agenda-empty-svg" style="display:none; text-align:center; padding: 30px;"></div>
 
@@ -510,6 +514,21 @@
 
           <div id="cred-paciente-info"></div>
 
+          <!-- Curva de Crecimiento (Peso y Talla) -->
+          <div class="card chart-card" id="growth-card">
+            <div class="card-header-flex">
+              <div class="card-title">📏 Curva de Crecimiento (Peso y Talla)</div>
+              <button class="btn btn-soft btn-sm" id="btn-open-antropo">➕ Registrar Peso / Talla</button>
+            </div>
+            <div id="growth-empty-hint" style="font-size:13px; color:var(--slate-500); padding: 6px 0;">
+              Aún no hay mediciones registradas para este niño. Pulsa <strong>➕ Registrar Peso / Talla</strong> para ver su evolución.
+            </div>
+            <div class="growth-grid" id="growth-charts-wrap" style="display:none;">
+              <div class="chart-wrap" style="height:210px;"><canvas id="chart-peso-paciente"></canvas></div>
+              <div class="chart-wrap" style="height:210px;"><canvas id="chart-talla-paciente"></canvas></div>
+            </div>
+          </div>
+
           <div class="card">
             <div class="cred-toolbar">
               <div class="tab-container" id="cred-tabs"></div>
@@ -542,6 +561,70 @@
           <div class="card">
             <div class="tab-container" id="anemia-tabs"></div>
             <div id="anemia-timeline-container"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA: CARNET DE ATENCIÓN INTEGRAL (MINSA / OMS) ==================== -->
+        <section id="carnet-minsa" class="view-section">
+          <div class="page-header-row no-print">
+            <div>
+              <h1 class="page-h1">📘 Carnet de Atención Integral (OMS / MINSA)</h1>
+              <p class="page-sub">Curvas oficiales de crecimiento OMS (-3 a +3 DE) con diagnóstico nutricional automático.</p>
+            </div>
+            <div class="header-btn-group">
+              <button class="btn btn-soft btn-sm" id="btn-carnet-add-med">➕ Registrar Peso / Talla</button>
+              <button class="btn btn-primary btn-sm" id="btn-carnet-print">🖨️ Imprimir Carnet (A4)</button>
+              <button class="btn btn-outline btn-sm" id="btn-carnet-back">⬅️ Volver al CRED</button>
+            </div>
+          </div>
+
+          <div id="carnet-sheet-root" class="carnet-sheet-root">
+            <!-- CARA 1: Identificación, Estado Nutricional, Vacunas y Tamizajes -->
+            <div class="carnet-page carnet-face-1" id="carnet-face-1"></div>
+
+            <!-- CARA 2: 3 Curvas Oficiales OMS + Tabla de Mediciones -->
+            <div class="carnet-page carnet-face-2" id="carnet-face-2">
+              <div class="carnet-curves-header">
+                <h3>📈 Patrones de Crecimiento Infantil — OMS / MINSA (0 a 5 años)</h3>
+                <span id="carnet-curves-sex-badge" class="badge badge-info">Niño</span>
+              </div>
+              <div class="carnet-curves-grid">
+                <div class="carnet-curve-box">
+                  <div class="carnet-curve-title">1. Peso para la Edad (P/E)</div>
+                  <div class="carnet-curve-wrap"><canvas id="carnet-chart-pe"></canvas></div>
+                </div>
+                <div class="carnet-curve-box">
+                  <div class="carnet-curve-title">2. Longitud / Talla para la Edad (T/E)</div>
+                  <div class="carnet-curve-wrap"><canvas id="carnet-chart-te"></canvas></div>
+                </div>
+                <div class="carnet-curve-box">
+                  <div class="carnet-curve-title">3. Peso para la Longitud / Talla (P/T)</div>
+                  <div class="carnet-curve-wrap"><canvas id="carnet-chart-pt"></canvas></div>
+                </div>
+              </div>
+              <div class="carnet-legend-row">
+                <span><i style="background:#059669;"></i> Mediana (0 DE — Normal)</span>
+                <span><i style="background:#d97706;"></i> ±2 DE (Alerta / Riesgo)</span>
+                <span><i style="background:#dc2626;"></i> ±3 DE (Severo)</span>
+                <span><i style="background:#0f172a;"></i> ● Mediciones del Niño</span>
+              </div>
+              <div class="table-responsive" style="margin-top:12px;">
+                <table class="data-table carnet-med-table">
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Edad</th>
+                      <th>Peso (kg)</th>
+                      <th>Talla (cm)</th>
+                      <th>Dx P/E</th>
+                      <th>Dx T/E</th>
+                      <th>Dx P/T</th>
+                    </tr>
+                  </thead>
+                  <tbody id="carnet-med-tbody"></tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -611,6 +694,7 @@
                     <th>Rol</th>
                     <th>Establecimiento</th>
                     <th>Estado</th>
+                    <th>Acciones</th>
                   </tr>
                 </thead>
                 <tbody id="admin-users-table-body"></tbody>
@@ -817,6 +901,54 @@
     </div>
   </div>
 
+  <!-- Modal Registrar Peso / Talla (Curva de Crecimiento) -->
+  <div class="dialog-overlay" id="antropo-dialog">
+    <div class="dialog-box">
+      <div class="dialog-header">
+        <div>📏 Registrar Peso y Talla</div>
+        <button class="dialog-close">&times;</button>
+      </div>
+      <div class="form-grid single">
+        <div class="form-group">
+          <label for="antropo-fecha">Fecha de Control *</label>
+          <input type="date" id="antropo-fecha" required>
+        </div>
+        <div class="form-group">
+          <label for="antropo-peso">Peso (kg)</label>
+          <input type="number" step="0.01" id="antropo-peso" placeholder="Ej: 7.45">
+        </div>
+        <div class="form-group">
+          <label for="antropo-talla">Talla (cm)</label>
+          <input type="number" step="0.1" id="antropo-talla" placeholder="Ej: 66.5">
+        </div>
+        <div class="form-group">
+          <label for="antropo-obs">Observación (Opcional)</label>
+          <input type="text" id="antropo-obs" placeholder="Ej: Control 6 meses">
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn-outline dialog-cancel-btn">Cancelar</button>
+        <button class="btn btn-primary" id="save-antropo-btn">💾 Guardar Medición</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tarjeta Resumen para la Madre -->
+  <div class="dialog-overlay" id="mother-card-dialog">
+    <div class="dialog-box dialog-lg">
+      <div class="dialog-header">
+        <div>🪪 Tarjeta Resumen para la Madre</div>
+        <button class="dialog-close">&times;</button>
+      </div>
+      <div id="mother-card-printable"></div>
+      <div class="dialog-actions">
+        <button class="btn btn-outline dialog-cancel-btn">Cerrar</button>
+        <a class="btn btn-secondary" id="mother-card-wa-btn" target="_blank" style="text-decoration:none; display:none;">📱 Enviar por WhatsApp</a>
+        <button class="btn btn-primary" id="mother-card-print-btn">🖨️ Imprimir Tarjeta</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Búsqueda Rápida Ctrl+K -->
   <div class="dialog-overlay" id="quick-search-dialog">
     <div class="dialog-box">
@@ -852,6 +984,7 @@
   <script src="js/tutorials.js"></script>
   <script src="js/utils.js"></script>
   <script src="js/catalog.js"></script>
+  <script src="js/who_standards.js"></script>
   <script src="js/supabase_api.js"></script>
   <script src="js/excel_export.js"></script>
   <script src="js/app.js"></script>

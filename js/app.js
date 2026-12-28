@@ -2568,7 +2568,10 @@ const App = {
     const isGirl = String(p.sexo || 'M').toUpperCase() === 'F';
     const root = document.getElementById('carnet-sheet-root');
     root.classList.toggle('is-girl', isGirl);
-    root.innerHTML = `<div class="carnet-page"><div class="skeleton skeleton-line" style="width:45%;"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div></div>`;
+    const face1 = document.getElementById('carnet-face-1');
+    if (face1) {
+      face1.innerHTML = `<div class="skeleton skeleton-line" style="width:45%;"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>`;
+    }
 
     const [credRows, anemiaRows, antRes] = await Promise.all([
       SupaApi.fetchSeguimientoCredByPaciente(p.id),

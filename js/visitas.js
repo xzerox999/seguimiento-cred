@@ -57,6 +57,21 @@ const VisitasApp = {
     document.getElementById('v-app-shell').style.display = 'none';
   },
 
+  async logout() {
+    const ok = await Swal.fire({
+      title: '¿Cerrar sesión?',
+      text: 'Saldrás de CRED Visitas en este dispositivo.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, salir',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#e11d48'
+    });
+    if (!ok.isConfirmed) return;
+    await SupaApi.signOut();
+    this.showLogin();
+  },
+
   async handleLogin() {
     const u = document.getElementById('v-login-user').value.trim();
     const p = document.getElementById('v-login-pass').value;
@@ -78,7 +93,11 @@ const VisitasApp = {
     document.getElementById('v-login-screen').style.display = 'none';
     document.getElementById('v-app-shell').style.display = 'block';
     document.getElementById('v-eess-name').innerText =
-      SupaApi.isAdmin() ? 'Administrador de Red' : (SupaApi.eess?.nombre || 'E.E.S.S.');
+      SupaApi.isSuperAdmin()
+        ? 'Super Administrador'
+        : (SupaApi.isMicroredAdmin()
+          ? (SupaApi.getCurrentMicrored()?.nombre || 'Microred')
+          : (SupaApi.eess?.nombre || 'E.E.S.S.'));
 
     const [pacientes] = await Promise.all([
       SupaApi.fetchPacientes('all'),

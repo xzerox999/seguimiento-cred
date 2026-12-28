@@ -199,6 +199,67 @@ const Utils = {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(parts.join(', '))}`;
   },
 
+  // ==================== AJUSTE DE HEMOGLOBINA POR ALTITUD (NTS 213-2024 / OMS) ====================
+  // Altitud referencial en msnm por distrito de Cusco (default Cusco ciudad: 3399 msnm)
+  getAltitudeForDistrito(distrito) {
+    const d = String(distrito || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const map = {
+      'SAN SEBASTIAN': 3295,
+      'SAN JERONIMO': 3244,
+      'SAYLLA': 3138,
+      'OROPESA': 3116,
+      'CUSCO': 3399,
+      'WANCHAQ': 3366,
+      'SANTIAGO': 3400,
+      'POROY': 3499,
+      'CCORCA': 3635,
+      'RONDOCAN': 3360,
+      'CONCHACALLE': 3250,
+      'URUBAMBA': 2871,
+      'CALCA': 2928,
+      'SICUANI': 3552,
+      'ESPINAR': 3927,
+      'QUIQUIJANA': 3210,
+      'ANTA': 3337,
+      'PAUCARTAMBO': 2906
+    };
+    return map[d] || 3399;
+  },
+
+  // Factor de ajuste (g/dL) según NTS N° 213-MINSA/DGIESP-2024 (OMS)
+  calculateHbAltitudeAdjustment(altitudM) {
+    const m = Number(altitudM || 0);
+    if (!Number.isFinite(m) || m < 500) return 0;
+    // Fórmula oficial OMS/MINSA 2024 (g/L -> convertido a g/dL)
+    const adjGPerL = (0.0056384 * m) + (0.0000003 * m * m);
+    return Number((adjGPerL / 10).toFixed(2));
+  },
+
+  // Calcular Hb ajustada y clasificación de anemia (niños 6 a 59 meses: corte < 10.5 g/dL OMS 2024 / NTS 213)
+  evaluateHb(rawText, distrito = 'SAN SEBASTIAN', ageMonths = 12) {
+    const match = String(rawText || '').replace(',', '.').match(/\d+(\.\d+)?/);
+    if (!match) return null;
+    const hbObs = parseFloat(match[0]);
+    if (!Number.isFinite(hbObs) || hbObs < 2 || hbObs > 22) return null;
+
+    const altM = this.getAltitudeForDistrito(distrito);
+    const adj = this.calculateHbAltitudeAdjustment(altM);
+    const hbAdj = Number((hbObs - adj).toFixed(1));
+
+    // Puntos de corte NTS 213-2024 (niños 6-23m: 10.5 / 9.5 / 7.0; 24-59m: 11.0 / 10.0 / 7.0)
+    const isUnder24 = ageMonths == null || ageMonths < 24;
+    const cutNormal = isUnder24 ? 10.5 : 11.0;
+    const cutLeve = isUnder24 ? 9.5 : 10.0;
+
+    let label = 'Normal';
+    let color = 'green';
+    if (hbAdj < 7.0) { label = 'Anemia Severa'; color = 'red'; }
+    else if (hbAdj < cutLeve) { label = 'Anemia Moderada'; color = 'red'; }
+    else if (hbAdj < cutNormal) { label = 'Anemia Leve'; color = 'amber'; }
+
+    return { hbObs, altM, adj, hbAdj, label, color, cutNormal };
+  },
+
   // Generar ID temporal corto
   generateTempId() {
     return 'TEMP-' + Math.random().toString(36).substr(2, 9).toUpperCase();

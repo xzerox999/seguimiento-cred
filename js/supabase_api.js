@@ -67,17 +67,32 @@ const SupaApi = {
     this.perfil = null;
     this.eess = null;
     this.allEess = [];
+    this.allMicroredes = [];
+    this.allSectores = [];
   },
+
+  allMicroredes: [],
 
   async loadUserProfile() {
     const uid = this.session?.user?.id;
     if (!uid) return null;
 
-    const { data: perfil, error } = await this.client
+    let { data: perfil, error } = await this.client
       .from("perfiles")
-      .select("id, eess_id, usuario, nombre_mostrar, rol, activo")
+      .select("id, eess_id, microred_id, usuario, nombre_mostrar, rol, activo")
       .eq("id", uid)
       .single();
+
+    // Respaldo si aún no se ejecutó sql_migracion_microredes.sql
+    if (error && /microred_id/i.test(error.message || "")) {
+      const legacy = await this.client
+        .from("perfiles")
+        .select("id, eess_id, usuario, nombre_mostrar, rol, activo")
+        .eq("id", uid)
+        .single();
+      perfil = legacy.data;
+      error = legacy.error;
+    }
 
     if (error || !perfil) {
       throw new Error("Tu usuario no tiene un perfil asignado en 'public.perfiles'. Contacta al Administrador.");
@@ -88,10 +103,43 @@ const SupaApi = {
 
     this.perfil = perfil;
     await Promise.all([
+      this.loadMicroredes(),
       this.loadEstablecimientos(),
       this.loadSectores()
     ]);
     return perfil;
+  },
+
+  async loadMicroredes() {
+    try {
+      const { data, error } = await this.client
+        .from("microredes")
+        .select("*")
+        .order("nombre");
+      if (error) {
+        if (/microredes/i.test(error.message || "")) {
+          this.allMicroredes = [];
+          return [];
+        }
+        throw error;
+      }
+      this.allMicroredes = data || [];
+      return this.allMicroredes;
+    } catch (_) {
+      this.allMicroredes = [];
+      return [];
+    }
+  },
+
+  getMicroredNameById(id) {
+    if (!id) return "";
+    const found = (this.allMicroredes || []).find(m => m.id === id);
+    return found ? found.nombre : "";
+  },
+
+  getCurrentMicrored() {
+    const mrId = this.perfil?.microred_id || this.eess?.microred_id;
+    return (this.allMicroredes || []).find(m => m.id === mrId) || null;
   },
 
   allSectores: [],
@@ -157,8 +205,20 @@ const SupaApi = {
     return this.allEess;
   },
 
-  isAdmin() {
+  isSuperAdmin() {
     return this.perfil?.rol === "admin";
+  },
+
+  isMicroredAdmin() {
+    return this.perfil?.rol === "microred";
+  },
+
+  canManagePanel() {
+    return this.isSuperAdmin() || this.isMicroredAdmin();
+  },
+
+  isAdmin() {
+    return this.canManagePanel();
   },
 
   getDeletePassword() {
@@ -445,12 +505,40 @@ const SupaApi = {
   },
 
   async fetchPerfilesAdmin() {
-    const { data, error } = await this.client
+    let { data, error } = await this.client
       .from("perfiles")
-      .select("id, usuario, nombre_mostrar, rol, eess_id, activo, created_at")
+      .select("id, usuario, nombre_mostrar, rol, eess_id, microred_id, activo, created_at")
       .order("usuario");
+    if (error && /microred_id/i.test(error.message || "")) {
+      const legacy = await this.client
+        .from("perfiles")
+        .select("id, usuario, nombre_mostrar, rol, eess_id, activo, created_at")
+        .order("usuario");
+      data = legacy.data;
+      error = legacy.error;
+    }
     if (error) throw error;
     return data || [];
+  },
+
+  async toggleMicroredActivo(mrId, activo) {
+    const { error } = await this.client
+      .from("microredes")
+      .update({ activo })
+      .eq("id", mrId);
+    if (error) throw error;
+    await this.logAuditoria("UPDATE_MICRORED", "microredes", mrId, { activo });
+    await this.loadMicroredes();
+  },
+
+  async createMicroredConUsuario(formData) {
+    const { data, error } = await this.client.functions.invoke("admin-create-eess", {
+      body: { action: "create_microred", ...formData }
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    await this.loadMicroredes();
+    return data;
   },
 
   async fetchAuditoria() {
@@ -552,7 +640,7 @@ const SupaApi = {
   // ==================== SUPABASE REALTIME (Actualización entre PCs) ====================
   realtimeChannel: null,
 
-  subscribeRealtime(onEvent) {
+  subscribeRealtime(onEvent, onStatus = null) {
     this.unsubscribeRealtime();
     if (!this.client) return;
     this.realtimeChannel = this.client
@@ -560,7 +648,11 @@ const SupaApi = {
       .on("postgres_changes", { event: "*", schema: "public", table: "pacientes" }, payload => onEvent("pacientes", payload))
       .on("postgres_changes", { event: "*", schema: "public", table: "seguimiento_cred" }, payload => onEvent("seguimiento_cred", payload))
       .on("postgres_changes", { event: "*", schema: "public", table: "seguimiento_anemia" }, payload => onEvent("seguimiento_anemia", payload))
-      .subscribe();
+      .on("postgres_changes", { event: "*", schema: "public", table: "antropometria" }, payload => onEvent("antropometria", payload))
+      .on("postgres_changes", { event: "*", schema: "public", table: "sectores" }, payload => onEvent("sectores", payload))
+      .subscribe((status) => {
+        if (typeof onStatus === "function") onStatus(status);
+      });
   },
 
   unsubscribeRealtime() {
@@ -588,13 +680,16 @@ const SupaApi = {
     }
 
     // Fallback: crear el registro de establecimiento directamente en PostgreSQL
+    const fallbackMrId = formData.microred_id || this.perfil?.microred_id || null;
+    const fallbackMrName = this.getMicroredNameById(fallbackMrId) || window.SUPABASE_CONFIG?.microredName || "MICRORED CUSCO";
     const { data: eess, error: dbErr } = await this.client
       .from("establecimientos")
       .insert({
         codigo_renipress: formData.codigo_renipress,
         nombre: String(formData.nombre).toUpperCase().trim(),
         distrito: String(formData.distrito || "SAN SEBASTIAN").toUpperCase().trim(),
-        microred: window.SUPABASE_CONFIG?.microredName || "SAN SEBASTIAN",
+        microred: fallbackMrName,
+        microred_id: fallbackMrId,
         clave_borrado: formData.clave_borrado || "s123",
         activo: true
       })

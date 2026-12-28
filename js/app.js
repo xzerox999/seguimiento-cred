@@ -67,26 +67,167 @@ const App = {
     document.getElementById('app-shell').style.display = 'flex';
 
     const p = SupaApi.perfil;
-    const isAdmin = SupaApi.isAdmin();
+    const isSuper = SupaApi.isSuperAdmin();
+    const isMicrored = SupaApi.isMicroredAdmin();
+    const isAdmin = SupaApi.canManagePanel();
+    const curMr = SupaApi.getCurrentMicrored();
 
     // Identidad en sidebar y hero
     document.getElementById('sidebar-user-name').innerText = p.nombre_mostrar || p.usuario;
     document.getElementById('sidebar-avatar').innerText = String(p.nombre_mostrar || p.usuario).charAt(0).toUpperCase();
     const roleBadge = document.getElementById('sidebar-role-badge');
-    roleBadge.innerText = isAdmin ? 'Administrador' : 'E.E.S.S.';
+    roleBadge.innerText = isSuper ? 'Super Admin' : (isMicrored ? 'Microred' : 'E.E.S.S.');
     roleBadge.className = `role-badge ${isAdmin ? 'admin' : ''}`;
-    document.getElementById('sidebar-eess-name').innerText = isAdmin ? 'Todos los E.E.S.S.' : (SupaApi.eess?.nombre || '');
+    document.getElementById('sidebar-eess-name').innerText = isSuper
+      ? 'Todas las Microredes'
+      : (isMicrored ? (curMr?.nombre || 'Mi Microred') : (SupaApi.eess?.nombre || ''));
     document.getElementById('dash-greeting-name').innerText = p.nombre_mostrar || p.usuario;
-    document.getElementById('dash-eess-eyebrow').innerText = isAdmin ? 'MICRORED — VISTA CONSOLIDADA' : (SupaApi.eess?.nombre || '');
+    document.getElementById('dash-eess-eyebrow').innerText = isSuper
+      ? 'RED DE SALUD — VISTA CONSOLIDADA'
+      : (isMicrored ? `${curMr?.nombre || 'MICRORED'} — VISTA CONSOLIDADA` : (SupaApi.eess?.nombre || ''));
 
-    // Mostrar controles exclusivos de Admin
+    // Mostrar controles exclusivos de Admin/Microred y de Super Admin
     document.querySelectorAll('.admin-only').forEach(el => el.style.display = isAdmin ? '' : 'none');
     document.querySelectorAll('.admin-only-col').forEach(el => el.style.display = isAdmin ? '' : 'none');
+    document.querySelectorAll('.super-admin-only').forEach(el => el.style.display = isSuper ? '' : 'none');
+
+    const adminH1 = document.getElementById('admin-panel-h1');
+    const adminSub = document.getElementById('admin-panel-sub');
+    if (adminH1) adminH1.innerText = isSuper ? '🏥 Panel Super Administrador' : `🏥 Panel de ${curMr?.nombre || 'Microred'}`;
+    if (adminSub) adminSub.innerText = isSuper
+      ? 'Crea microredes, establecimientos, sectores, gestiona usuarios y compara coberturas globales.'
+      : 'Crea establecimientos, sectores y gestiona los usuarios de tu Microred.';
 
     this.populateEessSelectors();
     await this.reloadData();
-    SupaApi.subscribeRealtime((table, payload) => this.handleRealtimeEvent(table, payload));
+    this.initConnectionMonitor();
+    this.initKeyboardShortcuts();
+    SupaApi.subscribeRealtime(
+      (table, payload) => this.handleRealtimeEvent(table, payload),
+      (status) => this.updateRealtimeStatus(status)
+    );
     this.handleRoute();
+  },
+
+  initConnectionMonitor() {
+    if (this._connBound) return;
+    this._connBound = true;
+    const sync = () => {
+      if (!navigator.onLine) this.setLiveStatus('offline', 'Sin conexión');
+      else this.setLiveStatus('online', 'En vivo');
+    };
+    window.addEventListener('online', sync);
+    window.addEventListener('offline', sync);
+    sync();
+  },
+
+  updateRealtimeStatus(status) {
+    if (!navigator.onLine) {
+      this.setLiveStatus('offline', 'Sin conexión');
+      return;
+    }
+    if (status === 'SUBSCRIBED') this.setLiveStatus('online', 'En vivo');
+    else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+      this.setLiveStatus('reconnecting', 'Reconectando');
+    }
+  },
+
+  setLiveStatus(state, label) {
+    const pill = document.getElementById('live-status-pill');
+    const txt = document.getElementById('live-status-text');
+    if (!pill) return;
+    pill.classList.remove('reconnecting', 'offline');
+    if (state === 'reconnecting') pill.classList.add('reconnecting');
+    if (state === 'offline') pill.classList.add('offline');
+    if (txt) txt.innerText = label;
+    pill.title = state === 'online'
+      ? 'Conectado a Supabase en tiempo real'
+      : (state === 'offline' ? 'Sin internet — los cambios no se guardarán hasta reconectar' : 'Reconectando canal en vivo...');
+  },
+
+  initKeyboardShortcuts() {
+    if (this._kbdBound) return;
+    this._kbdBound = true;
+    document.addEventListener('keydown', (e) => {
+      const openModal = document.querySelector('.dialog-overlay.active');
+      if (e.key === 'Escape' && openModal) {
+        openModal.classList.remove('active');
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && openModal) {
+        const submitBtn = openModal.querySelector('button[type="submit"], #btn-save-control, #btn-save-anemia, #btn-save-antropo, .dialog-actions .btn-primary');
+        if (submitBtn) {
+          e.preventDefault();
+          submitBtn.click();
+        }
+      }
+    });
+  },
+
+  setQuickDate(inputId, offsetDays = 0) {
+    const el = document.getElementById(inputId);
+    if (!el) return;
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    el.value = d.toISOString().split('T')[0];
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  },
+
+  updateWhoPreview(pesoId, tallaId, fechaId, previewId) {
+    const box = document.getElementById(previewId);
+    if (!box || typeof WhoStandards === 'undefined') return;
+    const p = this.selectedPaciente;
+    const pesoRaw = parseFloat(document.getElementById(pesoId)?.value);
+    const tallaRaw = parseFloat(document.getElementById(tallaId)?.value);
+    const fechaVal = document.getElementById(fechaId)?.value || new Date().toISOString().split('T')[0];
+
+    if (!Number.isFinite(pesoRaw) && !Number.isFinite(tallaRaw)) {
+      box.style.display = 'none';
+      return;
+    }
+
+    // Guardia amigable: detectar si digitaron gramos en lugar de kilos (ej: 6500 en vez de 6.5)
+    if (Number.isFinite(pesoRaw) && pesoRaw > 40) {
+      const sugerido = (pesoRaw / 1000).toFixed(2);
+      box.className = 'who-preview-box warn';
+      box.style.display = 'flex';
+      box.innerHTML = `⚠️ ¿Ingresaste gramos? <strong>${pesoRaw}</strong> parece muy alto. <button type="button" class="date-chip-btn" onclick="document.getElementById('${pesoId}').value='${sugerido}'; App.updateWhoPreview('${pesoId}','${tallaId}','${fechaId}','${previewId}');">Usar ${sugerido} kg</button>`;
+      return;
+    }
+
+    if (!p?.fecha_nacimiento) {
+      box.style.display = 'none';
+      return;
+    }
+
+    const ageM = WhoStandards.ageMonthsBetween(p.fecha_nacimiento, fechaVal);
+    const chips = [];
+    const chipHtml = (lbl, dx) => {
+      if (!dx || !dx.label) return '';
+      const cls = dx.color === 'green' || dx.color === '#059669' ? 'badge-success' : (dx.color === 'amber' || dx.color === '#d97706' ? 'badge-warning' : 'badge-danger');
+      return `<span class="badge ${cls}">${lbl}: ${dx.label}</span>`;
+    };
+    if (ageM != null && Number.isFinite(pesoRaw)) {
+      const z = WhoStandards.calcZ('wfa', p.sexo, ageM, pesoRaw);
+      if (z != null) chips.push(chipHtml('P/E', WhoStandards.classifyPE(z)));
+    }
+    if (ageM != null && Number.isFinite(tallaRaw)) {
+      const z = WhoStandards.calcZ('lhfa', p.sexo, ageM, tallaRaw);
+      if (z != null) chips.push(chipHtml('T/E', WhoStandards.classifyTE(z)));
+    }
+    if (Number.isFinite(pesoRaw) && Number.isFinite(tallaRaw)) {
+      const ind = (ageM != null && ageM >= 24) ? 'wfh' : 'wfl';
+      const z = WhoStandards.calcZ(ind, p.sexo, tallaRaw, pesoRaw);
+      if (z != null) chips.push(chipHtml('P/T', WhoStandards.classifyPT(z)));
+    }
+    if (chips.length === 0) {
+      box.style.display = 'none';
+      return;
+    }
+    box.className = 'who-preview-box';
+    box.style.display = 'flex';
+    box.innerHTML = `<span style="font-weight:700;">OMS:</span> ${chips.join('')}`;
   },
 
   initTheme() {
@@ -157,6 +298,18 @@ const App = {
           Utils.showToast('Anemia actualizada en vivo por otra PC', 'info');
         });
       }
+    } else if (table === 'sectores') {
+      SupaApi.loadSectores().then(() => {
+        this.populateCommunities();
+        if (this.currentRoute === 'admin') this.renderAdminSectores();
+        Utils.showToast('Sectores actualizados en vivo', 'info');
+      });
+    } else if (table === 'antropometria') {
+      if (this.selectedPaciente && String(this.selectedPaciente.id) === String(row.dni_paciente) && !isMine) {
+        if (this.currentRoute === 'seguimiento-cred') this.loadGrowthCharts(this.selectedPaciente.id);
+        if (this.currentRoute === 'carnet-minsa') this.openCarnetMinsaView(this.selectedPaciente.id);
+        Utils.showToast('Peso/Talla actualizado en vivo por otra PC', 'info');
+      }
     }
   },
 
@@ -176,6 +329,10 @@ const App = {
         regSel.innerHTML = `<option value="${SupaApi.eess?.id || ''}">${SupaApi.eess?.nombre || ''}</option>`;
         regSel.disabled = true;
       }
+    }
+    const mrSel = document.getElementById('eess-microred-select');
+    if (mrSel && SupaApi.isSuperAdmin()) {
+      mrSel.innerHTML = (SupaApi.allMicroredes || []).map(m => `<option value="${m.id}">${m.nombre} (${m.codigo})</option>`).join('');
     }
   },
 
@@ -470,6 +627,9 @@ const App = {
     document.querySelectorAll('.menu-item').forEach(li => {
       li.classList.toggle('active', li.getAttribute('data-route') === route);
     });
+    document.querySelectorAll('.mnav-btn[data-mnav]').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-mnav') === route);
+    });
 
     const titles = {
       dashboard: 'Panel Principal',
@@ -670,6 +830,31 @@ const App = {
     });
   },
 
+  calcChildProgress(p) {
+    if (!p?.fecha_nacimiento) return 0;
+    const catalog = p.tipo_seguimiento === 'bpn' ? CredCatalog.bpn : CredCatalog.termino;
+    const todayIso = new Date().toISOString().split('T')[0];
+    const doneKeys = new Set();
+    this.segCred.forEach(s => {
+      if (String(s.dni_paciente) === String(p.id) && (s.fecha_realizada || s.valor)) {
+        doneKeys.add(`${Utils.normalizeMesControl(s.mes_control)}|${Utils.normalizeActName(s.actividad)}`);
+      }
+    });
+    let totalDue = 0;
+    let doneDue = 0;
+    Object.values(catalog).forEach(acts => {
+      acts.forEach(act => {
+        if (act.type === 'auto' || Utils.isAutoDaysActivity(act.name)) return;
+        const fSug = Utils.calculateScheduledDate(p.fecha_nacimiento, act.mes || 'RN', act.name);
+        if (!fSug || fSug > todayIso) return;
+        totalDue++;
+        const key = `${Utils.normalizeMesControl(act.mes || 'RN')}|${Utils.normalizeActName(act.name)}`;
+        if (doneKeys.has(key)) doneDue++;
+      });
+    });
+    return totalDue > 0 ? Math.round((doneDue / totalDue) * 100) : 100;
+  },
+
   renderPacientesTable() {
     const tbody = document.getElementById('pacientes-table-body');
     const pag = document.getElementById('pacientes-pagination');
@@ -697,11 +882,14 @@ const App = {
       const badge = p.tipo_seguimiento === 'bpn'
         ? '<span class="badge badge-warning">BPN / Prem.</span>'
         : '<span class="badge badge-success">A Término</span>';
+      const prog = this.calcChildProgress(p);
+      const progCls = prog >= 80 ? 'high' : (prog >= 50 ? 'mid' : 'low');
+      const progHtml = `<div class="mini-progress-wrap" title="Avance de controles y vacunas vencidos hasta hoy"><div class="mini-progress-track"><div class="mini-progress-fill ${progCls}" style="width:${prog}%"></div></div><span class="mini-progress-lbl">${prog}%</span></div>`;
       return `
         <tr>
           <td><strong>${p.hc || '-'}</strong></td>
           <td>${p.id}</td>
-          <td><strong>${p.nombres}</strong></td>
+          <td><strong>${p.nombres}</strong>${progHtml}</td>
           <td>${age.text}</td>
           <td>${badge}</td>
           ${isAdmin ? `<td class="admin-only-col">${SupaApi.getEessNameById(p.eess_id)}</td>` : ''}
@@ -1549,6 +1737,7 @@ const App = {
     document.getElementById('antropo-peso').value = (prefill && prefill.peso != null && prefill.peso !== '') ? prefill.peso : '';
     document.getElementById('antropo-talla').value = (prefill && prefill.talla != null && prefill.talla !== '') ? prefill.talla : '';
     document.getElementById('antropo-obs').value = (prefill && prefill.obs) ? prefill.obs : '';
+    this.updateWhoPreview('antropo-peso', 'antropo-talla', 'antropo-fecha', 'antropo-who-preview');
     document.getElementById('antropo-dialog').classList.add('active');
   },
 
@@ -1874,6 +2063,9 @@ const App = {
         } catch (e) { /* ignore */ }
       }
     }
+    this._activeHbContext = Utils.normalizeActName(actName).includes('DOSAJE');
+    this.updateHbPreview('modal-valor', 'modal-hb-preview');
+    this.updateWhoPreview('modal-peso', 'modal-talla', 'modal-fecha-real', 'modal-who-preview');
 
     document.getElementById('control-dialog').classList.add('active');
   },
@@ -2209,7 +2401,34 @@ const App = {
     document.getElementById('modal-anemia-fecha-real').value = seg?.fecha_realizada ? Utils.formatDateToInput(seg.fecha_realizada) : Utils.formatDateToInput(new Date().toISOString());
     document.getElementById('modal-anemia-valor').value = seg?.valor || '';
     document.getElementById('modal-anemia-obs').value = seg?.observacion || '';
+    this._activeHbContext = Utils.normalizeActName(act).includes('DOSAJE') || Utils.normalizeActName(act).includes('HB');
+    this.updateHbPreview('modal-anemia-valor', 'modal-anemia-hb-preview');
     document.getElementById('anemia-dialog').classList.add('active');
+  },
+
+  updateHbPreview(inputId, previewId) {
+    const box = document.getElementById(previewId);
+    if (!box) return;
+    if (!this._activeHbContext) {
+      box.style.display = 'none';
+      return;
+    }
+    const raw = document.getElementById(inputId)?.value || '';
+    const p = this.selectedPaciente;
+    const age = p?.fecha_nacimiento ? Utils.calculateExactAge(p.fecha_nacimiento) : { years: 1, months: 0 };
+    const ageM = (age.years || 0) * 12 + (age.months || 0);
+    const res = Utils.evaluateHb(raw, p?.distrito || SupaApi.eess?.distrito || 'SAN SEBASTIAN', ageM);
+    if (!res) {
+      box.style.display = 'none';
+      return;
+    }
+    const badgeCls = res.color === 'green' ? 'badge-success' : (res.color === 'amber' ? 'badge-warning' : 'badge-danger');
+    box.style.display = 'block';
+    box.innerHTML =
+      `🏔️ Altitud <strong>${p?.distrito || 'Cusco'}</strong> (~${res.altM} msnm, ajuste <strong>-${res.adj} g/dL</strong>): ` +
+      `Hb observada <strong>${res.hbObs}</strong> → Hb ajustada <strong>${res.hbAdj} g/dL</strong> ` +
+      `<span class="badge ${badgeCls}" style="margin-left:4px;">${res.label}</span>` +
+      `<div style="font-size:10.5px; opacity:0.8; margin-top:2px;">Ref. NTS 213-2024 (corte normal ≥ ${res.cutNormal} g/dL)</div>`;
   },
 
   async saveControlAnemiaModal() {
@@ -2349,6 +2568,7 @@ const App = {
     const isGirl = String(p.sexo || 'M').toUpperCase() === 'F';
     const root = document.getElementById('carnet-sheet-root');
     root.classList.toggle('is-girl', isGirl);
+    root.innerHTML = `<div class="carnet-page"><div class="skeleton skeleton-line" style="width:45%;"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div></div>`;
 
     const [credRows, anemiaRows, antRes] = await Promise.all([
       SupaApi.fetchSeguimientoCredByPaciente(p.id),
@@ -2384,8 +2604,8 @@ const App = {
     const dxAnemiaMod = anemiaRows.filter(s => s.actividad === 'DX ANEMIA DEFINITIVO' && s.valor);
     const lastDxAnemia = (dxAnemiaMod[dxAnemiaMod.length - 1] || dxAnemiaCred[dxAnemiaCred.length - 1])?.valor || 'Sin registro';
 
-    // Esquema de vacunas con fecha real
-    const vacunas = ['BCG', 'HVB', 'PENTA 1', 'PENTA 2', 'PENTA 3', 'IPV 1', 'IPV 2', 'IPV 3', 'ROTA 1', 'ROTA 2', 'NEUMO 1', 'NEUMO 2', 'NEUMO 3', 'SPR 1', 'SPR 2', 'VARICELA', 'AMA', 'DPT 1'];
+    // Esquema de vacunas con fecha real (NTS 246-2026)
+    const vacunas = ['BCG', 'HVB', 'PENTA 1', 'PENTA 2', 'PENTA 3', 'IPV 1', 'IPV 2', 'IPV 3', 'ROTA 1', 'ROTA 2', 'NEUMO 1', 'NEUMO 2', 'NEUMO 3', 'INFLUENZA PEDIATRICA 1', 'INFLUENZA PEDIATRICA 2', 'SPR 1', 'SPR 2', 'VARICELA', 'AMA', 'HEPATITIS A', 'DPT 1'];
     const vaxHtml = vacunas.map(v => {
       const seg = credRows.find(s => Utils.normalizeActName(s.actividad).startsWith(Utils.normalizeActName(v)) && s.fecha_realizada);
       return `<div class="vax-pill ${seg ? 'done' : 'pend'}">${seg ? '✅' : '⏳'} ${v}<div style="font-size:10px;font-weight:600;margin-top:2px;">${seg ? Utils.formatDateToShow(seg.fecha_realizada) : 'Pendiente'}</div></div>`;
@@ -2677,10 +2897,48 @@ const App = {
         ]
       }, { scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } });
 
+      // Tabla y Resumen consolidado de Microredes (solo Super Admin — rápido incluso con 70+ E.E.S.S.)
+      if (SupaApi.isSuperAdmin()) {
+        await SupaApi.loadMicroredes();
+        const mrGrid = document.getElementById('admin-mr-summary-grid');
+        if (mrGrid) {
+          mrGrid.innerHTML = (SupaApi.allMicroredes || []).map(m => {
+            const rowsMr = resumen.filter(r => r.microred_id === m.id || (!r.microred_id && (r.microred_nombre || '') === m.nombre));
+            const totPac = rowsMr.reduce((acc, r) => acc + Number(r.total_pacientes || 0), 0);
+            const totAnem = rowsMr.reduce((acc, r) => acc + Number(r.total_anemia_si || 0), 0);
+            return `
+              <div class="stat-card">
+                <div class="stat-top"><span class="stat-label">${m.codigo}</span><div class="stat-icon teal">🌐</div></div>
+                <div class="stat-value" style="font-size:24px;">${totPac}</div>
+                <div class="stat-foot"><strong>${m.nombre}</strong> · ${rowsMr.length} E.E.S.S. · ${totAnem} anemia</div>
+              </div>`;
+          }).join('');
+        }
+        const mrTbody = document.getElementById('admin-microredes-table-body');
+        if (mrTbody) {
+          mrTbody.innerHTML = (SupaApi.allMicroredes || []).map(m => {
+            const cntEess = SupaApi.allEess.filter(e => e.microred_id === m.id).length;
+            return `
+              <tr>
+                <td><strong>${m.codigo}</strong></td>
+                <td><strong>${m.nombre}</strong></td>
+                <td>${m.red_salud || '-'}</td>
+                <td>${cntEess}</td>
+                <td><span class="badge ${m.activo ? 'badge-success' : 'badge-muted'}">${m.activo ? 'Activa' : 'Inactiva'}</span></td>
+                <td>
+                  <button class="btn btn-outline btn-sm" onclick="App.toggleMicrored('${m.id}', ${!m.activo})">${m.activo ? 'Desactivar' : 'Activar'}</button>
+                </td>
+              </tr>`;
+          }).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--slate-500);">Ejecuta <code>sql_migracion_microredes.sql</code> en Supabase para activar Microredes.</td></tr>';
+        }
+        this.populateEessSelectors();
+      }
+
       document.getElementById('admin-eess-table-body').innerHTML = resumen.map(r => `
         <tr>
           <td><strong>${r.codigo_renipress}</strong></td>
           <td><strong>${r.nombre}</strong></td>
+          <td><span class="badge badge-info">${r.microred_nombre || SupaApi.getMicroredNameById(r.microred_id) || 'MICRORED CUSCO'}</span></td>
           <td>${r.distrito}</td>
           <td>${r.total_pacientes}</td>
           <td>${r.total_termino} / ${r.total_bpn}</td>
@@ -2695,17 +2953,26 @@ const App = {
           </td>
         </tr>`).join('');
 
-      document.getElementById('admin-users-table-body').innerHTML = perfiles.map(u => `
+      document.getElementById('admin-users-table-body').innerHTML = perfiles.map(u => {
+        const rolBadge = u.rol === 'admin' ? 'badge-warning' : (u.rol === 'microred' ? 'badge-success' : 'badge-info');
+        const destino = u.rol === 'admin'
+          ? 'Todas las Microredes'
+          : (u.rol === 'microred'
+            ? (SupaApi.getMicroredNameById(u.microred_id) || 'Microred asignada')
+            : SupaApi.getEessNameById(u.eess_id));
+        const canReset = SupaApi.isSuperAdmin() || (SupaApi.isMicroredAdmin() && u.rol === 'eess');
+        return `
         <tr>
           <td><strong>${u.usuario}</strong></td>
           <td>${u.nombre_mostrar}</td>
-          <td><span class="badge ${u.rol === 'admin' ? 'badge-warning' : 'badge-info'}">${u.rol}</span></td>
-          <td>${u.eess_id ? SupaApi.getEessNameById(u.eess_id) : 'Todos (Microred)'}</td>
+          <td><span class="badge ${rolBadge}">${u.rol}</span></td>
+          <td>${destino}</td>
           <td><span class="badge ${u.activo ? 'badge-success' : 'badge-muted'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
           <td>
-            <button class="btn btn-soft btn-sm" onclick="App.promptResetUserPassword('${u.id}', '${String(u.usuario).replace(/'/g, "\\'")}')">🔑 Restablecer Clave</button>
+            ${canReset ? `<button class="btn btn-soft btn-sm" onclick="App.promptResetUserPassword('${u.id}', '${String(u.usuario).replace(/'/g, "\\'")}')">🔑 Restablecer Clave</button>` : '<span style="color:var(--slate-400); font-size:12px;">—</span>'}
           </td>
-        </tr>`).join('');
+        </tr>`;
+      }).join('');
 
       // Poblar selector de E.E.S.S. para gestionar Sectores / Comunidades
       const secEessSel = document.getElementById('admin-sector-eess-select');
@@ -2839,14 +3106,62 @@ const App = {
     }
   },
 
+  openNewMicroredModal() {
+    if (!SupaApi.isSuperAdmin()) return;
+    document.getElementById('new-microred-form')?.reset();
+    document.getElementById('new-microred-dialog').classList.add('active');
+  },
+
+  async createNewMicrored() {
+    if (!SupaApi.isSuperAdmin()) return;
+    const btn = document.getElementById('btn-submit-new-microred');
+    btn.disabled = true;
+    try {
+      const res = await SupaApi.createMicroredConUsuario({
+        codigo: document.getElementById('mr-codigo').value.trim(),
+        nombre: document.getElementById('mr-nombre').value.trim(),
+        red_salud: document.getElementById('mr-red-salud').value.trim() || 'RED CUSCO SUR',
+        nombre_encargado: document.getElementById('mr-encargado').value.trim(),
+        usuario: document.getElementById('mr-usuario').value.trim(),
+        password: document.getElementById('mr-password').value
+      });
+      document.getElementById('new-microred-dialog').classList.remove('active');
+      await this.renderAdminPanel();
+      Utils.showAlert(
+        '¡Microred Creada!',
+        `Se creó <strong>${res.microred.nombre}</strong> con el encargado <code>${res.usuario}</code>. Ya puede iniciar sesión y crear sus establecimientos y sectores.`,
+        'success'
+      );
+    } catch (err) {
+      Utils.showAlert('Error al crear Microred', err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  },
+
+  async toggleMicrored(id, activo) {
+    if (!SupaApi.isSuperAdmin()) return;
+    try {
+      await SupaApi.toggleMicroredActivo(id, activo);
+      await this.renderAdminPanel();
+      Utils.showToast('Estado de la Microred actualizado', 'success');
+    } catch (err) {
+      Utils.showAlert('Error', err.message, 'error');
+    }
+  },
+
   async createNewEess() {
     const btn = document.getElementById('btn-submit-new-eess');
     btn.disabled = true;
     try {
+      const selectedMrId = SupaApi.isSuperAdmin()
+        ? (document.getElementById('eess-microred-select')?.value || null)
+        : (SupaApi.perfil?.microred_id || null);
       const res = await SupaApi.createEessConUsuario({
         codigo_renipress: document.getElementById('eess-renipress').value.trim(),
         nombre: document.getElementById('eess-nombre').value.trim(),
         distrito: document.getElementById('eess-distrito').value.trim(),
+        microred_id: selectedMrId,
         usuario: document.getElementById('eess-usuario').value.trim(),
         password: document.getElementById('eess-password').value,
         clave_borrado: document.getElementById('eess-clave-borrado').value.trim() || 's123'

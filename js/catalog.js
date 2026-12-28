@@ -79,6 +79,8 @@ const shared2Anios = [
   { name: 'TEST DE GRAHAM', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro TEST DE GRAHAM' },
   { name: 'EX. PARASITOSIS', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro EX. PARASITOSIS' },
   { name: 'TAM. VIF', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro TAM. VIF' },
+  { name: 'TAMIZAJE M-CHAT-R/F (TEA)', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Tamizaje obligatorio de Trastorno del Espectro Autista (NTS 238-2025)' },
+  { name: 'SALUD MENTAL CUIDADOR', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Evaluación de salud mental de los padres/cuidadores (NTS 238-2025)' },
   { name: 'EX OJOS', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro EX OJOS' },
   { name: 'EV. ODONTOLOGICA', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro EV. ODONTOLOGICA' },
   { name: 'Vitamina  VA1 200.000UI', type: 'date', mes: 'CRED  2 AÑOS', desc: 'Registro Vitamina  VA1 200.000UI' },

@@ -200,7 +200,10 @@
             </svg>
           </button>
           <div class="topbar-breadcrumb">
-            <span class="live-dot" title="Conectado en tiempo real"></span>
+            <span class="live-status-pill" id="live-status-pill" title="Estado de conexión con Supabase">
+              <span class="live-dot" id="live-status-dot"></span>
+              <span id="live-status-text" class="hide-xs">En vivo</span>
+            </span>
             <span id="topbar-title">Panel Principal</span>
           </div>
         </div>
@@ -817,10 +820,33 @@
         <section id="admin" class="view-section">
           <div class="page-header-row">
             <div>
-              <h1 class="page-h1">🏥 Panel Administrador de Red</h1>
-              <p class="page-sub">Crea establecimientos, gestiona usuarios y compara coberturas entre sedes.</p>
+              <h1 class="page-h1" id="admin-panel-h1">🏥 Panel Administrador de Red</h1>
+              <p class="page-sub" id="admin-panel-sub">Crea microredes, establecimientos, sectores, gestiona usuarios y compara coberturas.</p>
             </div>
-            <button class="btn btn-primary" id="btn-open-new-eess">➕ Nuevo Establecimiento</button>
+            <div class="header-btn-group">
+              <button class="btn btn-secondary super-admin-only" id="btn-open-new-microred" style="display:none;" onclick="App.openNewMicroredModal()">🌐 Nueva Microred</button>
+              <button class="btn btn-primary" id="btn-open-new-eess">➕ Nuevo Establecimiento</button>
+            </div>
+          </div>
+
+          <div class="card super-admin-only" id="admin-microredes-card" style="display:none;">
+            <div class="card-title">🌐 Resumen Consolidado por Microred (Solo Super Administrador)</div>
+            <div id="admin-mr-summary-grid" class="stat-grid" style="margin-bottom:16px;"></div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Código</th>
+                    <th>Microred</th>
+                    <th>Red de Salud</th>
+                    <th>E.E.S.S.</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-microredes-table-body"></tbody>
+              </table>
+            </div>
           </div>
 
           <div class="card chart-card">
@@ -836,6 +862,7 @@
                   <tr>
                     <th>RENIPRESS</th>
                     <th>Establecimiento</th>
+                    <th>Microred</th>
                     <th>Distrito</th>
                     <th>Pacientes</th>
                     <th>A Término / BPN</th>
@@ -851,8 +878,8 @@
           </div>
 
           <div class="card">
-            <div class="card-title">🏘️ Sectores y Comunidades por Establecimiento (Solo Admin)</div>
-            <p class="page-sub" style="margin-bottom:12px;">Define los sectores o comunidades oficiales de cada establecimiento. Solo el Administrador puede agregar o quitar opciones.</p>
+            <div class="card-title">🏘️ Sectores y Comunidades por Establecimiento</div>
+            <p class="page-sub" style="margin-bottom:12px;">Define los sectores o comunidades oficiales de cada establecimiento (administrado por el Super Administrador o Encargado de Microred).</p>
             <div class="filter-row wrap" style="margin-bottom:12px;">
               <select id="admin-sector-eess-select" onchange="App.renderAdminSectores()"></select>
               <input type="text" id="admin-sector-input" class="flex-1" placeholder="Ej: ZONA 1, ALTO QOSQO, QUILLAHUATA (puedes separar varios con coma)">
@@ -927,20 +954,27 @@
         <input type="hidden" id="modal-act-type">
 
         <div class="form-group">
-          <label for="modal-fecha-real" id="modal-fecha-real-label">Fecha de Realización *</label>
-          <input type="date" id="modal-fecha-real">
+          <div class="date-label-row">
+            <label for="modal-fecha-real" id="modal-fecha-real-label">Fecha de Realización *</label>
+            <div class="date-quick-btns">
+              <button type="button" class="date-chip-btn" onclick="App.setQuickDate('modal-fecha-real', 0)">Hoy</button>
+              <button type="button" class="date-chip-btn" onclick="App.setQuickDate('modal-fecha-real', -1)">Ayer</button>
+            </div>
+          </div>
+          <input type="date" id="modal-fecha-real" oninput="App.updateWhoPreview('modal-peso','modal-talla','modal-fecha-real','modal-who-preview')">
         </div>
         <div class="form-group" id="modal-antropo-group" style="display:none;">
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
             <div class="form-group">
               <label for="modal-peso">Peso (kg) *</label>
-              <input type="number" step="0.01" min="0.4" max="40" id="modal-peso" placeholder="Ej: 7.45">
+              <input type="number" step="0.01" min="0.4" max="40" id="modal-peso" placeholder="Ej: 7.45" oninput="App.updateWhoPreview('modal-peso','modal-talla','modal-fecha-real','modal-who-preview')">
             </div>
             <div class="form-group">
               <label for="modal-talla">Talla (cm) *</label>
-              <input type="number" step="0.1" min="30" max="140" id="modal-talla" placeholder="Ej: 66.5">
+              <input type="number" step="0.1" min="30" max="140" id="modal-talla" placeholder="Ej: 66.5" oninput="App.updateWhoPreview('modal-peso','modal-talla','modal-fecha-real','modal-who-preview')">
             </div>
           </div>
+          <div id="modal-who-preview" class="who-preview-box" style="display:none;"></div>
         </div>
         <div class="form-group" id="modal-valor-select-group" style="display:none;">
           <label for="modal-valor-select">Resultado *</label>
@@ -950,7 +984,8 @@
         </div>
         <div class="form-group" id="modal-valor-text-group">
           <label for="modal-valor" id="modal-valor-label">Valor / Nota</label>
-          <input type="text" id="modal-valor" placeholder="Ej: TA, PR, H. REGIONAL">
+          <input type="text" id="modal-valor" placeholder="Ej: TA, PR, H. REGIONAL" oninput="App.updateHbPreview('modal-valor','modal-hb-preview')">
+          <div id="modal-hb-preview" class="info-callout" style="display:none; margin-top:6px; padding:8px 12px; font-size:12px;"></div>
         </div>
         <div class="form-group">
           <label for="modal-obs">Observaciones</label>
@@ -1002,12 +1037,19 @@
         <input type="hidden" id="modal-anemia-actividad">
 
         <div class="form-group">
-          <label for="modal-anemia-fecha-real">Fecha de Realización *</label>
+          <div class="date-label-row">
+            <label for="modal-anemia-fecha-real">Fecha de Realización *</label>
+            <div class="date-quick-btns">
+              <button type="button" class="date-chip-btn" onclick="App.setQuickDate('modal-anemia-fecha-real', 0)">Hoy</button>
+              <button type="button" class="date-chip-btn" onclick="App.setQuickDate('modal-anemia-fecha-real', -1)">Ayer</button>
+            </div>
+          </div>
           <input type="date" id="modal-anemia-fecha-real">
         </div>
         <div class="form-group">
           <label for="modal-anemia-valor">Valor (Hb g/dL, Días, SI/NO, TA/PR)</label>
-          <input type="text" id="modal-anemia-valor" placeholder="Ej: 10.8 o Hb 11.2">
+          <input type="text" id="modal-anemia-valor" placeholder="Ej: 10.8 o Hb 11.2" oninput="App.updateHbPreview('modal-anemia-valor','modal-anemia-hb-preview')">
+          <div id="modal-anemia-hb-preview" class="info-callout" style="display:none; margin-top:6px; padding:8px 12px; font-size:12px;"></div>
         </div>
         <div class="form-group">
           <label for="modal-anemia-obs">Observaciones</label>
@@ -1092,6 +1134,10 @@
       </div>
       <form id="new-eess-form" onsubmit="App.createNewEess(); return false;">
         <div class="form-grid">
+          <div class="form-group col-span-full super-admin-only" id="eess-microred-group" style="display:none;">
+            <label>Microred a la que pertenece *</label>
+            <select id="eess-microred-select"></select>
+          </div>
           <div class="form-group"><label>Código RENIPRESS *</label><input type="text" id="eess-renipress"
               placeholder="Ej: 00002650" required></div>
           <div class="form-group"><label>Distrito *</label><input type="text" id="eess-distrito" value="SAN SEBASTIAN"
@@ -1112,6 +1158,33 @@
         <div class="dialog-actions">
           <button type="button" class="btn btn-outline dialog-cancel-btn">Cancelar</button>
           <button type="submit" class="btn btn-primary" id="btn-submit-new-eess">✅ Crear Establecimiento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Nueva Microred y Encargado (Solo Super Admin) -->
+  <div class="dialog-overlay" id="new-microred-dialog">
+    <div class="dialog-box dialog-lg">
+      <div class="dialog-header">
+        <div>🌐 Crear Nueva Microred y Usuario Encargado</div>
+        <button class="dialog-close">&times;</button>
+      </div>
+      <form id="new-microred-form" onsubmit="App.createNewMicrored(); return false;">
+        <div class="form-grid">
+          <div class="form-group"><label>Código Microred *</label><input type="text" id="mr-codigo" placeholder="Ej: MR-BELENPAMPA" required></div>
+          <div class="form-group"><label>Red de Salud</label><input type="text" id="mr-red-salud" value="RED CUSCO SUR"></div>
+          <div class="form-group col-span-2"><label>Nombre de la Microred *</label><input type="text" id="mr-nombre" placeholder="Ej: MICRORED BELENPAMPA" required></div>
+          <div class="form-group col-span-2"><label>Nombre del Encargado</label><input type="text" id="mr-encargado" placeholder="Ej: Encargado Microred Belenpampa"></div>
+          <div class="form-group"><label>Usuario de Acceso *</label><input type="text" id="mr-usuario" placeholder="Ej: mr_belenpampa" required></div>
+          <div class="form-group"><label>Contraseña Inicial * (mín. 6)</label><input type="text" id="mr-password" placeholder="Ej: mb2026" minlength="6" required></div>
+        </div>
+        <div class="info-callout">
+          ℹ️ El Encargado de Microred podrá crear sus propios establecimientos, usuarios E.E.S.S. y sectores/comunidades, viendo únicamente los datos de su Microred.
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline dialog-cancel-btn">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-new-microred">✅ Crear Microred</button>
         </div>
       </form>
     </div>
@@ -1141,17 +1214,24 @@
       </div>
       <div class="form-grid single">
         <div class="form-group">
-          <label for="antropo-fecha">Fecha de Control *</label>
-          <input type="date" id="antropo-fecha" required>
+          <div class="date-label-row">
+            <label for="antropo-fecha">Fecha de Control *</label>
+            <div class="date-quick-btns">
+              <button type="button" class="date-chip-btn" onclick="App.setQuickDate('antropo-fecha', 0)">Hoy</button>
+              <button type="button" class="date-chip-btn" onclick="App.setQuickDate('antropo-fecha', -1)">Ayer</button>
+            </div>
+          </div>
+          <input type="date" id="antropo-fecha" required oninput="App.updateWhoPreview('antropo-peso','antropo-talla','antropo-fecha','antropo-who-preview')">
         </div>
         <div class="form-group">
           <label for="antropo-peso">Peso (kg)</label>
-          <input type="number" step="0.01" id="antropo-peso" placeholder="Ej: 7.45">
+          <input type="number" step="0.01" id="antropo-peso" placeholder="Ej: 7.45" oninput="App.updateWhoPreview('antropo-peso','antropo-talla','antropo-fecha','antropo-who-preview')">
         </div>
         <div class="form-group">
           <label for="antropo-talla">Talla (cm)</label>
-          <input type="number" step="0.1" id="antropo-talla" placeholder="Ej: 66.5">
+          <input type="number" step="0.1" id="antropo-talla" placeholder="Ej: 66.5" oninput="App.updateWhoPreview('antropo-peso','antropo-talla','antropo-fecha','antropo-who-preview')">
         </div>
+        <div id="antropo-who-preview" class="who-preview-box" style="display:none;"></div>
         <div class="form-group">
           <label for="antropo-obs">Observación (Opcional)</label>
           <input type="text" id="antropo-obs" placeholder="Ej: Control 6 meses">
@@ -1222,6 +1302,13 @@
   <script src="js/supabase_api.js"></script>
   <script src="js/excel_export.js"></script>
   <script src="js/app.js"></script>
+  <!-- Barra de navegación inferior móvil (visible solo en pantallas <= 900px) -->
+  <nav class="mobile-bottom-nav no-print" id="mobile-bottom-nav" aria-label="Navegación rápida móvil">
+    <a href="#dashboard" class="mnav-btn" data-mnav="dashboard"><span class="mnav-ico">📊</span><span>Inicio</span></a>
+    <a href="#agenda" class="mnav-btn" data-mnav="agenda"><span class="mnav-ico">📅</span><span>Agenda</span></a>
+    <button type="button" class="mnav-btn" onclick="App.openQuickSearch()"><span class="mnav-ico">🔍</span><span>Buscar</span></button>
+    <a href="#registro-paciente" class="mnav-btn" data-mnav="registro-paciente"><span class="mnav-ico">👶</span><span>Registrar</span></a>
+  </nav>
 </body>
 
 </html>

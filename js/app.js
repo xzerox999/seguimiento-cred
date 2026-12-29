@@ -1610,6 +1610,33 @@ const App = {
         Utils.showAlert('Campos Obligatorios', 'Completa Historia Clínica, Nombres y Fecha de Nacimiento.', 'warning');
         return;
       }
+      const pesoEl = document.getElementById('reg-peso');
+      const pesoVal = pesoEl && pesoEl.value !== '' ? parseFloat(pesoEl.value) : null;
+      if (pesoVal !== null && Number.isFinite(pesoVal) && pesoVal > 20) {
+        const kgSug = pesoVal >= 300 ? (pesoVal / 1000).toFixed(3) : null;
+        if (kgSug) {
+          const ask = await Swal.fire({
+            title: '⚖️ Revisa el campo "Peso al nacer (kg)"',
+            html: `Ingresaste <strong>${pesoVal}</strong> (parece estar en <strong>gramos</strong>).<br>Este campo debe ir en <strong>kilogramos</strong>: <strong>${kgSug} kg</strong>.<br><br>¿Deseas convertirlo automáticamente a <strong>${kgSug} kg</strong>?`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: `Sí, usar ${kgSug} kg`,
+            cancelButtonText: 'Corregir manualmente',
+            confirmButtonColor: '#0f766e'
+          });
+          if (ask.isConfirmed) {
+            pesoEl.value = kgSug;
+            pesoEl.dispatchEvent(new Event('input', { bubbles: true }));
+          } else {
+            pesoEl.focus();
+            return;
+          }
+        } else {
+          Utils.showAlert('Revisa "Peso al nacer (kg)"', `El valor <strong>${pesoVal}</strong> no es válido para un recién nacido. Ingresa el peso en kilogramos (ej: <strong>3.420</strong>).`, 'warning');
+          pesoEl.focus();
+          return;
+        }
+      }
       const dup = await this.checkDuplicateGlobal();
       if (dup && !SupaApi.isAdmin()) {
         Utils.showAlert('Paciente Existente en la Red', `Este DNI/CNV ya pertenece a ${dup.nombres} en ${dup.eess_nombre}. No se puede duplicar; solicita al Administrador la transferencia.`, 'warning');
@@ -1651,7 +1678,10 @@ const App = {
         }
         window.location.hash = `#seguimiento-cred?dni=${encodeURIComponent(saved.id)}`;
       } catch (err) {
-        Utils.showAlert('Error al registrar', err.message, 'error');
+        const msg = /numeric field overflow/i.test(err.message || '')
+          ? 'Revisa el campo <strong>Peso al nacer (kg)</strong>: debes ingresarlo en kilogramos (ej: <strong>3.420</strong>) y no en gramos (ej: 3420).'
+          : err.message;
+        Utils.showAlert('Error al registrar', msg, 'error');
       }
     }
   },
@@ -2494,6 +2524,20 @@ const App = {
     const id = document.getElementById('edit-p-id').value;
     const orig = this.pacientes.find(x => String(x.id) === String(id));
     if (!orig) return;
+    const pesoEditEl = document.getElementById('edit-p-peso');
+    const pesoEditVal = pesoEditEl && pesoEditEl.value !== '' ? parseFloat(pesoEditEl.value) : null;
+    if (pesoEditVal !== null && Number.isFinite(pesoEditVal) && pesoEditVal > 20) {
+      const kgSug = pesoEditVal >= 300 ? (pesoEditVal / 1000).toFixed(3) : null;
+      Utils.showAlert(
+        'Revisa "Peso nacer (kg)"',
+        kgSug
+          ? `Ingresaste <strong>${pesoEditVal}</strong> (parece estar en gramos). Debe ir en kilogramos, ej: <strong>${kgSug}</strong>.`
+          : `El valor <strong>${pesoEditVal}</strong> es demasiado alto. Ingresa el peso en kilogramos (ej: <strong>3.420</strong>).`,
+        'warning'
+      );
+      pesoEditEl.focus();
+      return;
+    }
     try {
       const updated = await SupaApi.savePaciente({
         ...orig,
